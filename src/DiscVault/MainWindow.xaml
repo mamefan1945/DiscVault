@@ -239,7 +239,7 @@
                                                             Click="CatalogInlineDeleteButton_Click"/>
                                                 </StackPanel>
                                             </Grid>
-                                            <Border x:Name="InlineEditor" Grid.Row="1" Visibility="Collapsed"
+                                            <Border x:Name="InlineEditor" Tag="InlineEditor" Grid.Row="1" Visibility="Collapsed"
                                                     Background="#F4F7FC" BorderBrush="#DCE5F0" BorderThickness="1"
                                                     CornerRadius="6" Padding="8" Margin="0,7,0,2">
                                                 <StackPanel>
