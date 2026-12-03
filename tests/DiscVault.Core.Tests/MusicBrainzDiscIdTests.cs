@@ -23,6 +23,19 @@ public sealed class MusicBrainzDiscIdTests
         Assert.DoesNotContain("/", first);
     }
 
+
+    [Fact]
+    public void CreatesMusicBrainzFuzzyLookupTocWithAbsoluteFrameOffsets()
+    {
+        var tracks = new[]
+        {
+            new CdTrack(1, TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(180), false),
+            new CdTrack(2, TimeSpan.FromSeconds(182), TimeSpan.FromSeconds(200), false)
+        };
+
+        Assert.Equal("1 2 28650 150 13650", MusicBrainzDiscId.CreateToc(tracks));
+    }
+
     [Fact]
     public void RejectsNonContiguousTrackNumbers()
     {
