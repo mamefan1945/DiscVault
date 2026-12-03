@@ -683,7 +683,7 @@ public partial class MainWindow : Window
 
         _refreshingCatalog = true;
         var selectedId = (CatalogListBox.SelectedItem as CatalogEntry)?.Id;
-        var orderedEntries = entries.OrderBy(entry => entry.Title, StringComparer.OrdinalIgnoreCase).ToArray();
+        var orderedEntries = entries.OrderBy(entry => entry.ArtistOrDirector, StringComparer.OrdinalIgnoreCase).ThenBy(entry => entry.Title, StringComparer.OrdinalIgnoreCase).ThenBy(entry => entry.Year).ToArray();
         CatalogListBox.ItemsSource = orderedEntries;
         CatalogListBox.SelectedItem = orderedEntries.FirstOrDefault(entry => entry.Id == selectedId);
         _refreshingCatalog = false;
@@ -710,9 +710,9 @@ public partial class MainWindow : Window
         return null;
     }
 
-    private ListBoxItem? GetCatalogRow(object sender)
+    private DataGridRow? GetCatalogRow(object sender)
         => sender is DependencyObject element
-            ? ItemsControl.ContainerFromElement(CatalogListBox, element) as ListBoxItem
+            ? ItemsControl.ContainerFromElement(CatalogListBox, element) as DataGridRow
             : null;
 
     private void CatalogInlineEditButton_Click(object sender, RoutedEventArgs e)
@@ -729,7 +729,7 @@ public partial class MainWindow : Window
         title.Text = entry.Title;
         artist.Text = entry.ArtistOrDirector ?? "";
         year.Text = entry.Year?.ToString() ?? "";
-        editor.Visibility = Visibility.Visible;
+        row.DetailsVisibility = Visibility.Visible;
         title.Focus();
         title.SelectAll();
     }
@@ -739,7 +739,7 @@ public partial class MainWindow : Window
         var row = GetCatalogRow(sender);
         if (row is null) return;
         var editor = FindVisualChild<Border>(row, "InlineEditor");
-        if (editor is not null) editor.Visibility = Visibility.Collapsed;
+        row.DetailsVisibility = Visibility.Collapsed;
     }
 
     private async void CatalogInlineSaveButton_Click(object sender, RoutedEventArgs e)
