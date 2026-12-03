@@ -35,9 +35,11 @@ public static class CdTocParser
             if (number != expectedNumber)
                 throw new InvalidDataException("The CD table of contents contains an unexpected track descriptor.");
 
-            var minute = toc[offset + 4];
-            var second = toc[offset + 5];
-            var frame = toc[offset + 6];
+            // TRACK_DATA.Address is a 4-byte union. In MSF form its first
+            // byte is reserved, followed by minute, second, and frame.
+            var minute = toc[offset + 5];
+            var second = toc[offset + 6];
+            var frame = toc[offset + 7];
             if (second >= 60 || frame >= FramesPerSecond)
                 throw new InvalidDataException("The CD table of contents contains an invalid MSF address.");
 
