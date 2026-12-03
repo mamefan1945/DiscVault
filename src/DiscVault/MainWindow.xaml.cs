@@ -212,7 +212,6 @@ public partial class MainWindow : Window
                             movieReport.Failures.Select(failure => $"{failure.Provider}: {failure.Message}"));
                 }
                 return;
-            }                return;
             }
 
             var tracks = await Task.Run(() => WindowsOpticalDrive.ReadCdToc(selectedDrive.Name));
@@ -362,8 +361,6 @@ public partial class MainWindow : Window
                 }
             }
             else
-            {            }
-            else
             {
                 TrackDetailsText.Text = "No readable CD TOC or mounted DVD filesystem was found.";
                 ScanStatusText.Text = ex.Message;
@@ -458,7 +455,7 @@ public partial class MainWindow : Window
                         report.Failures.Select(failure => $"{failure.Provider}: {failure.Message}"));
                 return;
             }
-            IdentificationResultsText.Text = "Audio CD identification is submitted automatically after the disc TOC is read. Select a candidate to review or edit it.";            IdentificationResultsText.Text = "Audio CD identification is submitted automatically after the disc TOC is read. Select a candidate to review or edit it.";
+            IdentificationResultsText.Text = "Audio CD identification is submitted automatically after the disc TOC is read. Select a candidate to review or edit it.";
         }
         catch (Exception ex)
         {
