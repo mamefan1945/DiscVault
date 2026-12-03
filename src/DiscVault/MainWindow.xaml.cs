@@ -132,6 +132,67 @@ public partial class MainWindow : Window
         ScanStatusText.Text = $"Reading {selectedDrive.Name}...";
         try
         {
+            // A mounted DVD-Video filesystem is authoritative. Some DVD drives
+            // return a syntactically valid one-track data TOC, which must not be
+            // mistaken for an audio CD or sent to MusicBrainz.
+            var mountedDvd = await Task.Run(() => WindowsOpticalDrive.ReadDvdMetadata(selectedDrive.Name));
+            if (mountedDvd?.HasVideoTs == true)
+            {
+                _currentDiscId = null;
+                _currentMediaType = "DVD";
+                _currentBarcode = string.IsNullOrWhiteSpace(BarcodeTextBox.Text) ? null : BarcodeTextBox.Text.Trim();
+                CandidateComboBox.ItemsSource = null;
+                CandidateComboBox.SelectedIndex = -1;
+                ConfirmCandidateButton.IsEnabled = false;
+                var ifoList = mountedDvd.IfoFiles.Count == 0
+                    ? "(none found)"
+                    : string.Join(", ", mountedDvd.IfoFiles.OrderBy(name => name, StringComparer.OrdinalIgnoreCase));
+                TrackDetailsText.Text = $"DVD-Video disc detected{Environment.NewLine}" +
+                    $"Volume label: {mountedDvd.VolumeLabel ?? "(not available)"}{Environment.NewLine}" +
+                    $"DVD-Video structure: VIDEO_TS found{Environment.NewLine}" +
+                    $"IFO files: {mountedDvd.IfoFiles.Count} — {ifoList}{Environment.NewLine}" +
+                    $"VOB files: {mountedDvd.VobFileCount}{Environment.NewLine}" +
+                    $"Video data: {mountedDvd.TotalVideoBytes / (1024d * 1024d):N1} MiB";
+                IdentificationResultsText.Text = "DVD-Video detected. Enter the movie title for a TMDB lookup, or add it manually. Audio-CD track identification is not applicable.";
+                ScanStatusText.Text = "DVD filesystem read successfully; skipped CD TOC identification.";
+
+                if (!string.IsNullOrWhiteSpace(ManualTitleTextBox.Text) &&
+                    WindowsCredentialStore.Read(TmdbCredentialReference) is not null)
+                {
+                    try
+                    {
+                        var movieInput = new DiscIdentificationInput
+                        {
+                            MediaType = DiscMediaType.DvdVideo,
+                            Barcode = _currentBarcode,
+                            VolumeLabel = mountedDvd.VolumeLabel,
+                            UserEnteredTitle = ManualTitleTextBox.Text.Trim()
+                        };
+                        var tmdb = new TmdbMovieProvider(IdentificationHttpClient,
+                            (reference, _) => Task.FromResult(WindowsCredentialStore.Read(reference)));
+                        var tmdbSettings = new IdentificationProviderSettings
+                        {
+                            Id = "tmdb-default", Type = IdentificationProviderType.Tmdb,
+                            Name = "TMDB", Enabled = true, CredentialReference = TmdbCredentialReference
+                        };
+                        var movieReport = await new DiscIdentificationCoordinator([(tmdb, tmdbSettings)])
+                            .IdentifyAsync(movieInput);
+                        CandidateComboBox.ItemsSource = movieReport.Candidates;
+                        CandidateComboBox.SelectedIndex = movieReport.Candidates.Count > 0 ? 0 : -1;
+                        ConfirmCandidateButton.IsEnabled = movieReport.Candidates.Count > 0;
+                        IdentificationResultsText.Text = movieReport.Candidates.Count == 0
+                            ? "TMDB returned no movie matches. Use the entered title to add the disc manually."
+                            : string.Join(Environment.NewLine + Environment.NewLine, movieReport.Candidates.Select(candidate =>
+                                $"{candidate.Title}{(candidate.Year is null ? "" : $" ({candidate.Year})")}{Environment.NewLine}{candidate.ResultUri}"));
+                    }
+                    catch (Exception lookupError)
+                    {
+                        IdentificationResultsText.Text = $"TMDB lookup failed: {lookupError.Message}. You can still add the entered title manually.";
+                    }
+                }
+                return;
+            }
+
             var tracks = await Task.Run(() => WindowsOpticalDrive.ReadCdToc(selectedDrive.Name));
             var audioCount = tracks.Count(track => !track.IsDataTrack);
             var dataCount = tracks.Count(track => track.IsDataTrack);
