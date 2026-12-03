@@ -15,6 +15,9 @@ public partial class MainWindow : Window
     private static readonly HttpClient IdentificationHttpClient = new();
     private const string DiscogsCredentialReference = "DiscVault:Discogs:PersonalAccessToken";
     private const string TmdbCredentialReference = "DiscVault:TMDB:ApiKey";
+    private const string OmdbCredentialReference = "DiscVault:OMDb:ApiKey";
+    private const string BarcodeLookupCredentialReference = "DiscVault:BarcodeLookup:ApiKey";
+    private const string AcoustIdCredentialReference = "DiscVault:AcoustID:AppKey";
     private readonly JsonCatalogStore _catalogStore = new();
     private string? _currentDiscId;
     private string? _currentBarcode;
@@ -181,24 +184,7 @@ public partial class MainWindow : Window
                         VolumeLabel = mountedDvd.VolumeLabel,
                         UserEnteredTitle = ManualTitleTextBox.Text.Trim()
                     };
-                    var dvdProviders = new List<(IDiscIdentificationProvider Provider, IdentificationProviderSettings Settings)>();
-                    var localProvider = new LocalDiscMetadataProvider();
-                    dvdProviders.Add((localProvider, new IdentificationProviderSettings
-                    {
-                        Id = "local-disc-default", Type = IdentificationProviderType.LocalDiscMetadata,
-                        Name = "Local disc metadata", Enabled = true
-                    }));
-                    if (!string.IsNullOrWhiteSpace(movieInput.UserEnteredTitle) &&
-                        WindowsCredentialStore.Read(TmdbCredentialReference) is not null)
-                    {
-                        var tmdb = new TmdbMovieProvider(IdentificationHttpClient,
-                            (reference, _) => Task.FromResult(WindowsCredentialStore.Read(reference)));
-                        dvdProviders.Add((tmdb, new IdentificationProviderSettings
-                        {
-                            Id = "tmdb-default", Type = IdentificationProviderType.Tmdb,
-                            Name = "TMDB", Enabled = true, CredentialReference = TmdbCredentialReference
-                        }));
-                    }
+                    var dvdProviders = CreateDvdProviders(movieInput);
                     var movieReport = await new DiscIdentificationCoordinator(dvdProviders).IdentifyAsync(movieInput);
                     CandidateComboBox.ItemsSource = movieReport.Candidates;
                     CandidateComboBox.SelectedIndex = movieReport.Candidates.Count > 0 ? 0 : -1;
@@ -245,28 +231,7 @@ public partial class MainWindow : Window
                     TrackDurationsSeconds = tracks.Where(track => !track.IsDataTrack)
                         .Select(track => (int)Math.Round(track.Duration.TotalSeconds)).ToArray()
                 };
-                var settings = new IdentificationProviderSettings
-                {
-                    Id = "musicbrainz-default", Type = IdentificationProviderType.MusicBrainz,
-                    Name = "MusicBrainz", Enabled = true
-                };
-                var provider = new MusicBrainzProvider(IdentificationHttpClient);
-                var configuredProviders = new List<(IDiscIdentificationProvider Provider, IdentificationProviderSettings Settings)>
-                {
-                    (provider, settings)
-                };
-                if (!string.IsNullOrWhiteSpace(_currentBarcode) &&
-                    WindowsCredentialStore.Read(DiscogsCredentialReference) is not null)
-                {
-                    var discogsProvider = new DiscogsBarcodeProvider(IdentificationHttpClient,
-                        (reference, _) => Task.FromResult(WindowsCredentialStore.Read(reference)));
-                    var discogsSettings = new IdentificationProviderSettings
-                    {
-                        Id = "discogs-default", Type = IdentificationProviderType.Discogs,
-                        Name = "Discogs", Enabled = true, CredentialReference = DiscogsCredentialReference
-                    };
-                    configuredProviders.Add((discogsProvider, discogsSettings));
-                }
+                var configuredProviders = CreateAudioCdProviders(input);
                 var report = await new DiscIdentificationCoordinator(configuredProviders).IdentifyAsync(input);
                 CandidateComboBox.ItemsSource = report.Candidates;
                 CandidateComboBox.SelectedIndex = report.Candidates.Count > 0 ? 0 : -1;
@@ -325,24 +290,7 @@ public partial class MainWindow : Window
                             VolumeLabel = dvd.VolumeLabel,
                             UserEnteredTitle = ManualTitleTextBox.Text.Trim()
                         };
-                        var dvdProviders = new List<(IDiscIdentificationProvider Provider, IdentificationProviderSettings Settings)>();
-                        var localProvider = new LocalDiscMetadataProvider();
-                        dvdProviders.Add((localProvider, new IdentificationProviderSettings
-                        {
-                            Id = "local-disc-default", Type = IdentificationProviderType.LocalDiscMetadata,
-                            Name = "Local disc metadata", Enabled = true
-                        }));
-                        if (!string.IsNullOrWhiteSpace(movieInput.UserEnteredTitle) &&
-                            WindowsCredentialStore.Read(TmdbCredentialReference) is not null)
-                        {
-                            var tmdb = new TmdbMovieProvider(IdentificationHttpClient,
-                                (reference, _) => Task.FromResult(WindowsCredentialStore.Read(reference)));
-                            dvdProviders.Add((tmdb, new IdentificationProviderSettings
-                            {
-                                Id = "tmdb-default", Type = IdentificationProviderType.Tmdb,
-                                Name = "TMDB", Enabled = true, CredentialReference = TmdbCredentialReference
-                            }));
-                        }
+                        var dvdProviders = CreateDvdProviders(movieInput);
                         var movieReport = await new DiscIdentificationCoordinator(dvdProviders).IdentifyAsync(movieInput);
                         CandidateComboBox.ItemsSource = movieReport.Candidates;
                         CandidateComboBox.SelectedIndex = movieReport.Candidates.Count > 0 ? 0 : -1;
@@ -425,24 +373,7 @@ public partial class MainWindow : Window
                     VolumeLabel = _dvdVolumeLabel,
                     UserEnteredTitle = string.IsNullOrWhiteSpace(title) ? null : title
                 };
-                var providers = new List<(IDiscIdentificationProvider Provider, IdentificationProviderSettings Settings)>();
-                var localProvider = new LocalDiscMetadataProvider();
-                providers.Add((localProvider, new IdentificationProviderSettings
-                {
-                    Id = "local-disc-default", Type = IdentificationProviderType.LocalDiscMetadata,
-                    Name = "Local disc metadata", Enabled = true
-                }));
-                if (!string.IsNullOrWhiteSpace(title) &&
-                    WindowsCredentialStore.Read(TmdbCredentialReference) is not null)
-                {
-                    var tmdb = new TmdbMovieProvider(IdentificationHttpClient,
-                        (reference, _) => Task.FromResult(WindowsCredentialStore.Read(reference)));
-                    providers.Add((tmdb, new IdentificationProviderSettings
-                    {
-                        Id = "tmdb-default", Type = IdentificationProviderType.Tmdb,
-                        Name = "TMDB", Enabled = true, CredentialReference = TmdbCredentialReference
-                    }));
-                }
+                var providers = CreateDvdProviders(input);
                 var report = await new DiscIdentificationCoordinator(providers).IdentifyAsync(input);
                 CandidateComboBox.ItemsSource = report.Candidates;
                 CandidateComboBox.SelectedIndex = report.Candidates.Count > 0 ? 0 : -1;
@@ -546,6 +477,85 @@ public partial class MainWindow : Window
 
     [System.Runtime.InteropServices.DllImport("winmm.dll", EntryPoint = "mciSendStringW", ExactSpelling = true, CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
     private static extern int MciSendString(string command, System.Text.StringBuilder? returnValue, int returnLength, IntPtr callback);
+
+
+    private static Func<string, CancellationToken, Task<string?>> CredentialResolver
+        => (reference, _) => Task.FromResult(WindowsCredentialStore.Read(reference));
+
+    private static List<(IDiscIdentificationProvider Provider, IdentificationProviderSettings Settings)> CreateAudioCdProviders(
+        DiscIdentificationInput input)
+    {
+        var providers = new List<(IDiscIdentificationProvider, IdentificationProviderSettings)>
+        {
+            (new MusicBrainzProvider(IdentificationHttpClient), new()
+            {
+                Id = "musicbrainz-default", Type = IdentificationProviderType.MusicBrainz, Name = "MusicBrainz", Enabled = true
+            }),
+            (new GnuDbProvider(IdentificationHttpClient), new()
+            {
+                Id = "gnudb-default", Type = IdentificationProviderType.GnuDb, Name = "gnudb", Enabled = true
+            })
+        };
+        if (!string.IsNullOrWhiteSpace(input.Barcode))
+        {
+            if (WindowsCredentialStore.Read(DiscogsCredentialReference) is not null)
+                providers.Add((new DiscogsBarcodeProvider(IdentificationHttpClient, CredentialResolver), new()
+                {
+                    Id = "discogs-default", Type = IdentificationProviderType.Discogs, Name = "Discogs",
+                    Enabled = true, CredentialReference = DiscogsCredentialReference
+                }));
+            if (WindowsCredentialStore.Read(BarcodeLookupCredentialReference) is not null)
+                providers.Add((new BarcodeLookupProvider(IdentificationHttpClient, CredentialResolver), new()
+                {
+                    Id = "barcodelookup-default", Type = IdentificationProviderType.BarcodeLookup, Name = "BarcodeLookup",
+                    Enabled = true, CredentialReference = BarcodeLookupCredentialReference
+                }));
+        }
+        if (!string.IsNullOrWhiteSpace(input.AcoustIdFingerprint) &&
+            WindowsCredentialStore.Read(AcoustIdCredentialReference) is not null)
+            providers.Add((new AcoustIdProvider(IdentificationHttpClient, CredentialResolver), new()
+            {
+                Id = "acoustid-default", Type = IdentificationProviderType.AcoustId, Name = "AcoustID",
+                Enabled = true, CredentialReference = AcoustIdCredentialReference
+            }));
+        return providers;
+    }
+
+    private static List<(IDiscIdentificationProvider Provider, IdentificationProviderSettings Settings)> CreateDvdProviders(
+        DiscIdentificationInput input)
+    {
+        var providers = new List<(IDiscIdentificationProvider, IdentificationProviderSettings)>
+        {
+            (new LocalDiscMetadataProvider(), new()
+            {
+                Id = "local-disc-default", Type = IdentificationProviderType.LocalDiscMetadata,
+                Name = "Local disc metadata", Enabled = true
+            })
+        };
+        if (!string.IsNullOrWhiteSpace(input.UserEnteredTitle))
+        {
+            if (WindowsCredentialStore.Read(TmdbCredentialReference) is not null)
+                providers.Add((new TmdbMovieProvider(IdentificationHttpClient, CredentialResolver), new()
+                {
+                    Id = "tmdb-default", Type = IdentificationProviderType.Tmdb, Name = "TMDB",
+                    Enabled = true, CredentialReference = TmdbCredentialReference
+                }));
+            if (WindowsCredentialStore.Read(OmdbCredentialReference) is not null)
+                providers.Add((new OmdbMovieProvider(IdentificationHttpClient, CredentialResolver), new()
+                {
+                    Id = "omdb-default", Type = IdentificationProviderType.Omdb, Name = "OMDb",
+                    Enabled = true, CredentialReference = OmdbCredentialReference
+                }));
+        }
+        if (!string.IsNullOrWhiteSpace(input.Barcode) &&
+            WindowsCredentialStore.Read(BarcodeLookupCredentialReference) is not null)
+            providers.Add((new BarcodeLookupProvider(IdentificationHttpClient, CredentialResolver), new()
+            {
+                Id = "barcodelookup-default", Type = IdentificationProviderType.BarcodeLookup, Name = "BarcodeLookup",
+                Enabled = true, CredentialReference = BarcodeLookupCredentialReference
+            }));
+        return providers;
+    }
 
     private void SettingsButton_Click(object sender, RoutedEventArgs e)
     {
