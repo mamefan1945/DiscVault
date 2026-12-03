@@ -12,6 +12,7 @@ namespace DiscVault;
 public partial class MainWindow : Window
 {
     private static readonly HttpClient IdentificationHttpClient = new();
+    private const string DiscogsCredentialReference = "DiscVault:Discogs:PersonalAccessToken";
     private readonly JsonCatalogStore _catalogStore = new();
     private string? _currentDiscId;
     private string? _currentBarcode;
@@ -22,7 +23,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         RefreshDrives();
-        Loaded += async (_, _) => await RefreshCatalogAsync();
+        Loaded += async (_, _) =>\n        {\n            await RefreshCatalogAsync();\n            DiscogsCredentialStatusText.Text = WindowsCredentialStore.Read(DiscogsCredentialReference) is null\n                ? "Discogs is not configured; MusicBrainz will still work."\n                : "Discogs token is saved securely in Windows Credential Manager.";\n        };
     }
 
     private void RefreshDrivesButton_Click(object sender, RoutedEventArgs e) => RefreshDrives();
@@ -118,8 +119,23 @@ public partial class MainWindow : Window
                     Name = "MusicBrainz", Enabled = true
                 };
                 var provider = new MusicBrainzProvider(IdentificationHttpClient);
-                var report = await new DiscIdentificationCoordinator([(provider, settings)])
-                    .IdentifyAsync(input);
+                var configuredProviders = new List<(IDiscIdentificationProvider Provider, IdentificationProviderSettings Settings)>
+                {
+                    (provider, settings)
+                };
+                if (!string.IsNullOrWhiteSpace(_currentBarcode) &&
+                    WindowsCredentialStore.Read(DiscogsCredentialReference) is not null)
+                {
+                    var discogsProvider = new DiscogsBarcodeProvider(IdentificationHttpClient,
+                        (reference, _) => Task.FromResult(WindowsCredentialStore.Read(reference)));
+                    var discogsSettings = new IdentificationProviderSettings
+                    {
+                        Id = "discogs-default", Type = IdentificationProviderType.Discogs,
+                        Name = "Discogs", Enabled = true, CredentialReference = DiscogsCredentialReference
+                    };
+                    configuredProviders.Add((discogsProvider, discogsSettings));
+                }
+                var report = await new DiscIdentificationCoordinator(configuredProviders).IdentifyAsync(input);
                 CandidateComboBox.ItemsSource = report.Candidates;
                 CandidateComboBox.SelectedIndex = report.Candidates.Count > 0 ? 0 : -1;
                 ConfirmCandidateButton.IsEnabled = report.Candidates.Count > 0;
@@ -129,7 +145,10 @@ public partial class MainWindow : Window
                     IdentificationResultsText.Text = string.Join(Environment.NewLine + Environment.NewLine,
                         report.Candidates.Select(candidate =>
                             $"{candidate.Title}{(candidate.ArtistOrDirector is null ? "" : $" — {candidate.ArtistOrDirector}")}{(candidate.Year is null ? "" : $" ({candidate.Year})")}{Environment.NewLine}{candidate.ResultUri}"));
-                ScanStatusText.Text = $"Read {tracks.Count} track(s); found {report.Candidates.Count} candidate release(s).";
+                if (report.Failures.Count > 0)
+                    IdentificationResultsText.Text += Environment.NewLine + Environment.NewLine +
+                        string.Join(Environment.NewLine, report.Failures.Select(failure => $"{failure.Provider}: {failure.Message}"));
+                ScanStatusText.Text = $"Read {tracks.Count} track(s); found {report.Candidates.Count} candidate release(s) from {configuredProviders.Count} provider(s).";
             }
             catch (Exception lookupError)
             {
@@ -175,6 +194,20 @@ public partial class MainWindow : Window
 
     private void CandidateComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
         => ConfirmCandidateButton.IsEnabled = CandidateComboBox.SelectedItem is DiscIdentificationCandidate;
+
+    private void SaveDiscogsTokenButton_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            WindowsCredentialStore.Save(DiscogsCredentialReference, DiscogsTokenPasswordBox.Password);
+            DiscogsTokenPasswordBox.Clear();
+            DiscogsCredentialStatusText.Text = "Discogs token saved securely in Windows Credential Manager.";
+        }
+        catch (Exception ex)
+        {
+            DiscogsCredentialStatusText.Text = $"Could not save Discogs token: {ex.Message}";
+        }
+    }
 
     private void AddManualTitleButton_Click(object sender, RoutedEventArgs e)
     {
