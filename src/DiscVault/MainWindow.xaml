@@ -210,78 +210,72 @@
                                 </Border>
                             </UniformGrid>
                             <TextBlock Text="SAVED ITEMS" Style="{StaticResource FieldLabel}" Margin="0,5,0,7"/>
-                            <ListBox x:Name="CatalogListBox" Height="190" DisplayMemberPath="DisplayLabel"
+                            <ListBox x:Name="CatalogListBox" Height="250"
                                      SelectionChanged="CatalogListBox_SelectionChanged"
                                      BorderBrush="#E3E8F0" BorderThickness="1" Background="#FFFFFF"
-                                     ScrollViewer.VerticalScrollBarVisibility="Auto"/>
-                            <TextBlock Text="EDIT SELECTED ITEM" Style="{StaticResource FieldLabel}" Margin="0,13,0,7"/>
-                            <TextBlock Text="Title" Style="{StaticResource FieldLabel}"/>
-                            <TextBox x:Name="CatalogEditTitleTextBox" Margin="0,0,0,8" IsEnabled="False"/>
-                            <Grid>
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="90"/></Grid.ColumnDefinitions>
-                                <StackPanel Grid.Column="0" Margin="0,0,8,0">
-                                    <TextBlock Text="Artist / director" Style="{StaticResource FieldLabel}"/>
-                                    <TextBox x:Name="CatalogEditArtistTextBox" IsEnabled="False"/>
-                                </StackPanel>
-                                <StackPanel Grid.Column="1">
-                                    <TextBlock Text="Year" Style="{StaticResource FieldLabel}"/>
-                                    <TextBox x:Name="CatalogEditYearTextBox" IsEnabled="False"/>
-                                </StackPanel>
-                            </Grid>
-                            <WrapPanel Margin="0,10,0,0">
-                                <Button x:Name="SaveCatalogEditButton" Content="Save changes" IsEnabled="False"
-                                        Background="#2563EB" Foreground="White" BorderBrush="#2563EB"
-                                        Click="SaveCatalogEditButton_Click"/>
-                                <Button x:Name="DeleteCatalogItemButton" Content="Delete item" IsEnabled="False"
-                                        Foreground="#B42318" Click="DeleteCatalogItemButton_Click"/>
-                            </WrapPanel>
-                            <TextBlock x:Name="CatalogItemsText" Text="Select a saved item to edit or delete it."
-                                       Foreground="#68778D" FontSize="11" TextWrapping="Wrap" Margin="0,5,0,0"/>
-                        </StackPanel>
-                    </Border>
-                </StackPanel>
-                <StackPanel Grid.Column="1" Margin="10,0,0,0">
-                    <Border Style="{StaticResource SectionCard}">
-                        <StackPanel>
-                            <TextBlock Text="Disc contents" Style="{StaticResource SectionTitle}"/>
-                            <Border Background="#F7F9FC" BorderBrush="#E7ECF3" BorderThickness="1" CornerRadius="8" Padding="13">
-                                <ScrollViewer MaxHeight="240" VerticalScrollBarVisibility="Auto">
-                                    <TextBox x:Name="TrackDetailsText" Text="No disc has been read yet."
-                                             FontFamily="Consolas" FontSize="12" Foreground="#33445D"
-                                             TextWrapping="Wrap" AcceptsReturn="True"
-                                             IsReadOnly="True" IsTabStop="True"
-                                             BorderThickness="0" Background="Transparent"
-                                             Padding="0" VerticalScrollBarVisibility="Disabled"
-                                             HorizontalScrollBarVisibility="Disabled"/>
-                                </ScrollViewer>
-                            </Border>
-                        </StackPanel>
-                    </Border>
-                    <Border Style="{StaticResource SectionCard}">
-                        <StackPanel>
-                            <TextBlock Text="Identification results" Style="{StaticResource SectionTitle}"/>
-                            <TextBlock x:Name="IdentificationResultsText" Text="No identification has been attempted."
-                                       FontSize="12" Foreground="#52647B" TextWrapping="Wrap"/>
-                            <TextBlock Text="MATCHES — SELECT THE CORRECT RELEASE" FontSize="10" FontWeight="Bold"
-                                       Foreground="#68778D" Margin="0,12,0,6"/>
-                            <TextBlock Text="If more than one result appears, click the matching release below. The selected result fills in the review fields."
-                                       FontSize="11" Foreground="#52647B" TextWrapping="Wrap" Margin="0,0,0,7"/>
-                            <ListBox x:Name="CandidateListBox" MinHeight="90" MaxHeight="230"
-                                     IsEnabled="False" SelectionChanged="CandidateListBox_SelectionChanged"
-                                     BorderBrush="#CBD5E1" BorderThickness="1" Background="#FFFFFF"
                                      ScrollViewer.VerticalScrollBarVisibility="Auto">
                                 <ListBox.ItemTemplate>
                                     <DataTemplate>
-                                        <Border Padding="9,7" BorderBrush="#E8EDF4" BorderThickness="0,0,0,1">
-                                            <StackPanel>
-                                                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" Foreground="#1E293B"
-                                                           TextWrapping="Wrap"/>
-                                                <TextBlock FontSize="11" Foreground="#52647B" TextWrapping="Wrap">
-                                                    <Run Text="{Binding ArtistOrDirector}"/>
-                                                    <Run Text="  "/>
-                                                    <Run Text="{Binding Year}"/>
-                                                </TextBlock>
-                                                <TextBlock FontSize="10" Foreground="#64748B">
+                                        <Grid Margin="2,3">
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="Auto"/>
+                                            </Grid.RowDefinitions>
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding DisplayLabel}" FontSize="12"
+                                                               FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                                </StackPanel>
+                                                <StackPanel x:Name="ActionPanel" Grid.Column="1" Orientation="Horizontal"
+                                                            Visibility="Collapsed">
+                                                    <Button Content="✎" ToolTip="Edit this item" Width="32" Height="28"
+                                                            Padding="2" Margin="2,0" Click="CatalogInlineEditButton_Click"/>
+                                                    <Button Content="×" ToolTip="Delete this item" Width="32" Height="28"
+                                                            Padding="2" Margin="2,0" Foreground="#B42318"
+                                                            Click="CatalogInlineDeleteButton_Click"/>
+                                                </StackPanel>
+                                            </Grid>
+                                            <Border x:Name="InlineEditor" Grid.Row="1" Visibility="Collapsed"
+                                                    Background="#F4F7FC" BorderBrush="#DCE5F0" BorderThickness="1"
+                                                    CornerRadius="6" Padding="8" Margin="0,7,0,2">
+                                                <StackPanel>
+                                                    <TextBlock Text="TITLE" Style="{StaticResource FieldLabel}"/>
+                                                    <TextBox Tag="EditTitle" Margin="0,0,0,7"/>
+                                                    <Grid>
+                                                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="72"/></Grid.ColumnDefinitions>
+                                                        <StackPanel Margin="0,0,7,0">
+                                                            <TextBlock Text="ARTIST / DIRECTOR" Style="{StaticResource FieldLabel}"/>
+                                                            <TextBox Tag="EditArtist"/>
+                                                        </StackPanel>
+                                                        <StackPanel Grid.Column="1">
+                                                            <TextBlock Text="YEAR" Style="{StaticResource FieldLabel}"/>
+                                                            <TextBox Tag="EditYear"/>
+                                                        </StackPanel>
+                                                    </Grid>
+                                                    <WrapPanel HorizontalAlignment="Right" Margin="0,8,0,0">
+                                                        <Button Content="Save" Background="#2563EB" Foreground="White"
+                                                                BorderBrush="#2563EB" Click="CatalogInlineSaveButton_Click"/>
+                                                        <Button Content="Cancel" Click="CatalogInlineCancelButton_Click"/>
+                                                    </WrapPanel>
+                                                </StackPanel>
+                                            </Border>
+                                        </Grid>
+                                        <DataTemplate.Triggers>
+                                            <DataTrigger Binding="{Binding RelativeSource={RelativeSource AncestorType=ListBoxItem}, Path=IsMouseOver}" Value="True">
+                                                <Setter TargetName="ActionPanel" Property="Visibility" Value="Visible"/>
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding RelativeSource={RelativeSource AncestorType=ListBoxItem}, Path=IsSelected}" Value="True">
+                                                <Setter TargetName="ActionPanel" Property="Visibility" Value="Visible"/>
+                                            </DataTrigger>
+                                        </DataTemplate.Triggers>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                                                                            <TextBlock FontSize="10" Foreground="#64748B">
                                                     <Run Text="{Binding ProviderName}"/>
                                                     <Run Text="  •  Match score "/>
                                                     <Run Text="{Binding Confidence}"/>
