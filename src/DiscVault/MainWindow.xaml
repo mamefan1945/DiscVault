@@ -202,8 +202,34 @@
                                         <TextBlock Text="Duplicates" FontSize="11" Foreground="#68778D"/></StackPanel>
                                 </Border>
                             </UniformGrid>
-                            <TextBlock x:Name="CatalogItemsText" Text="Your catalog will appear here after you confirm a disc."
-                                       Foreground="#68778D" FontSize="12" TextWrapping="Wrap"/>
+                            <TextBlock Text="SAVED ITEMS" Style="{StaticResource FieldLabel}" Margin="0,5,0,7"/>
+                            <ListBox x:Name="CatalogListBox" Height="190" DisplayMemberPath="DisplayLabel"
+                                     SelectionChanged="CatalogListBox_SelectionChanged"
+                                     BorderBrush="#E3E8F0" BorderThickness="1" Background="#FFFFFF"
+                                     ScrollViewer.VerticalScrollBarVisibility="Auto"/>
+                            <TextBlock Text="EDIT SELECTED ITEM" Style="{StaticResource FieldLabel}" Margin="0,13,0,7"/>
+                            <TextBlock Text="Title" Style="{StaticResource FieldLabel}"/>
+                            <TextBox x:Name="CatalogEditTitleTextBox" Margin="0,0,0,8" IsEnabled="False"/>
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="90"/></Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" Margin="0,0,8,0">
+                                    <TextBlock Text="Artist / director" Style="{StaticResource FieldLabel}"/>
+                                    <TextBox x:Name="CatalogEditArtistTextBox" IsEnabled="False"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="1">
+                                    <TextBlock Text="Year" Style="{StaticResource FieldLabel}"/>
+                                    <TextBox x:Name="CatalogEditYearTextBox" IsEnabled="False"/>
+                                </StackPanel>
+                            </Grid>
+                            <WrapPanel Margin="0,10,0,0">
+                                <Button x:Name="SaveCatalogEditButton" Content="Save changes" IsEnabled="False"
+                                        Background="#2563EB" Foreground="White" BorderBrush="#2563EB"
+                                        Click="SaveCatalogEditButton_Click"/>
+                                <Button x:Name="DeleteCatalogItemButton" Content="Delete item" IsEnabled="False"
+                                        Foreground="#B42318" Click="DeleteCatalogItemButton_Click"/>
+                            </WrapPanel>
+                            <TextBlock x:Name="CatalogItemsText" Text="Select a saved item to edit or delete it."
+                                       Foreground="#68778D" FontSize="11" TextWrapping="Wrap" Margin="0,5,0,0"/>
                         </StackPanel>
                     </Border>
                 </StackPanel>
