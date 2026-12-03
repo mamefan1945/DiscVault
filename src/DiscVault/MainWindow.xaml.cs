@@ -2,11 +2,14 @@ using System.ComponentModel;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using DiscVault.Core.Identification;
+using DiscVault.Core.OpticalDisc;
 
 namespace DiscVault;
 
 public partial class MainWindow : Window
 {
+    private static readonly HttpClient IdentificationHttpClient = new();
     private IReadOnlyList<OpticalDrive> _drives = Array.Empty<OpticalDrive>();
 
     public MainWindow()
@@ -81,8 +84,43 @@ public partial class MainWindow : Window
             var dataCount = tracks.Count(track => track.IsDataTrack);
             var lines = tracks.Select(track =>
                 $"Track {track.Number:00}  {(int)track.Start.TotalMinutes:00}:{track.Start.Seconds:00}  {(int)track.Duration.TotalMinutes:00}:{track.Duration.Seconds:00}  {(track.IsDataTrack ? "Data" : "Audio")}");
-            TrackDetailsText.Text = string.Join(Environment.NewLine, lines);
-            ScanStatusText.Text = $"Read {tracks.Count} track(s): {audioCount} audio, {dataCount} data. Album identification is not yet connected.";
+            var discId = MusicBrainzDiscId.Create(tracks);
+            TrackDetailsText.Text = string.Join(Environment.NewLine, lines)
+                + Environment.NewLine + Environment.NewLine + $"MusicBrainz Disc ID: {discId}";
+            ScanStatusText.Text = $"Read {tracks.Count} track(s): {audioCount} audio, {dataCount} data. Looking up the disc...";
+
+            IdentificationResultsText.Text = "Querying MusicBrainz using the CD table of contents...";
+            try
+            {
+                var input = new DiscIdentificationInput
+                {
+                    MediaType = DiscMediaType.AudioCd,
+                    DiscId = discId,
+                    Barcode = string.IsNullOrWhiteSpace(BarcodeTextBox.Text) ? null : BarcodeTextBox.Text.Trim(),
+                    TrackDurationsSeconds = tracks.Where(track => !track.IsDataTrack)
+                        .Select(track => (int)Math.Round(track.Duration.TotalSeconds)).ToArray()
+                };
+                var settings = new IdentificationProviderSettings
+                {
+                    Id = "musicbrainz-default", Type = IdentificationProviderType.MusicBrainz,
+                    Name = "MusicBrainz", Enabled = true
+                };
+                var provider = new MusicBrainzProvider(IdentificationHttpClient);
+                var report = await new DiscIdentificationCoordinator([(provider, settings)])
+                    .IdentifyAsync(input);
+                if (report.Candidates.Count == 0)
+                    IdentificationResultsText.Text = "MusicBrainz returned no release matches. You can still catalog the disc manually.";
+                else
+                    IdentificationResultsText.Text = string.Join(Environment.NewLine + Environment.NewLine,
+                        report.Candidates.Select(candidate =>
+                            $"{candidate.Title}{(candidate.ArtistOrDirector is null ? "" : $" — {candidate.ArtistOrDirector}")}{(candidate.Year is null ? "" : $" ({candidate.Year})")}{Environment.NewLine}{candidate.ResultUri}"));
+                ScanStatusText.Text = $"Read {tracks.Count} track(s); found {report.Candidates.Count} candidate release(s).";
+            }
+            catch (Exception lookupError)
+            {
+                IdentificationResultsText.Text = $"MusicBrainz lookup failed: {lookupError.Message}";
+                ScanStatusText.Text = "The disc was read successfully, but online identification failed.";
+            }
         }
         catch (Exception ex) when (ex is Win32Exception or IOException)
         {
