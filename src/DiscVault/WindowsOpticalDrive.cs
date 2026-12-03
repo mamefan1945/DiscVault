@@ -13,6 +13,8 @@ internal static class WindowsOpticalDrive
     private const uint FileShareWrite = 0x00000002;
     private const uint OpenExisting = 3;
     private const uint IoctlCdromCheckVerify = 0x00024800;
+    private const uint IoctlStorageEjectMedia = 0x002D4808;
+    private const uint IoctlStorageLoadMedia = 0x002D480C;
     private const uint IoctlCdromReadTocEx = 0x00024054;
     private const int TocBufferSize = 804;
 
@@ -25,6 +27,18 @@ internal static class WindowsOpticalDrive
         var mediaChangeCount = new byte[sizeof(uint)];
         return DeviceIoControl(handle, IoctlCdromCheckVerify, IntPtr.Zero, 0,
             mediaChangeCount, mediaChangeCount.Length, out _, IntPtr.Zero);
+    }
+
+    public static void Eject(string driveName) => SendMediaControl(driveName, IoctlStorageEjectMedia);
+    public static void Load(string driveName) => SendMediaControl(driveName, IoctlStorageLoadMedia);
+
+    private static void SendMediaControl(string driveName, uint controlCode)
+    {
+        using var handle = OpenDrive(driveName);
+        if (handle.IsInvalid)
+            throw new Win32Exception(Marshal.GetLastWin32Error(), $"Could not open optical drive {driveName}.");
+        if (!DeviceIoControl(handle, controlCode, IntPtr.Zero, 0, IntPtr.Zero, 0, out _, IntPtr.Zero))
+            throw new Win32Exception(Marshal.GetLastWin32Error(), $"The optical drive could not {(controlCode == IoctlStorageEjectMedia ? "eject" : "load")} media.");
     }
 
     public static IReadOnlyList<CdTrack> ReadCdToc(string driveName)
