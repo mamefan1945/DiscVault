@@ -720,7 +720,7 @@ public partial class MainWindow : Window
         var row = GetCatalogRow(sender);
         if (row?.DataContext is not CatalogEntry entry) return;
         CatalogListBox.SelectedItem = entry;
-        var editor = FindVisualChild<Border>(row);
+        var editor = FindVisualChild<Border>(row, "InlineEditor");
         if (editor is null) return;
         var title = FindVisualChild<TextBox>(editor, "EditTitle");
         var artist = FindVisualChild<TextBox>(editor, "EditArtist");
@@ -738,7 +738,7 @@ public partial class MainWindow : Window
     {
         var row = GetCatalogRow(sender);
         if (row is null) return;
-        var editor = FindVisualChild<Border>(row);
+        var editor = FindVisualChild<Border>(row, "InlineEditor");
         if (editor is not null) editor.Visibility = Visibility.Collapsed;
     }
 
@@ -746,7 +746,7 @@ public partial class MainWindow : Window
     {
         var row = GetCatalogRow(sender);
         if (row?.DataContext is not CatalogEntry entry) return;
-        var editor = FindVisualChild<Border>(row);
+        var editor = FindVisualChild<Border>(row, "InlineEditor");
         if (editor is null) return;
         var titleBox = FindVisualChild<TextBox>(editor, "EditTitle");
         var artistBox = FindVisualChild<TextBox>(editor, "EditArtist");
