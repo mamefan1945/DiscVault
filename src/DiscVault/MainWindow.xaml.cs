@@ -3,6 +3,7 @@ using System.IO;
 using System.Net.Http;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Threading;
 using DiscVault.Core.Catalog;
 using DiscVault.Core.Identification;
 using DiscVault.Core.OpticalDisc;
@@ -18,16 +19,22 @@ public partial class MainWindow : Window
     private string? _currentDiscId;
     private string? _currentBarcode;
     private string _currentMediaType = "Audio CD";
+    private string? _currentDiscDriveName;
+    private bool _isScanning;
+    private readonly DispatcherTimer _driveMonitor = new() { Interval = TimeSpan.FromSeconds(2) };
     private IReadOnlyList<OpticalDrive> _drives = Array.Empty<OpticalDrive>();
 
     public MainWindow()
     {
         InitializeComponent();
         RefreshDrives();
+        _driveMonitor.Tick += (_, _) => { if (!_isScanning) RefreshDrives(); };
         Loaded += async (_, _) =>
         {
             await RefreshCatalogAsync();
+            _driveMonitor.Start();
         };
+        Closed += (_, _) => _driveMonitor.Stop();
     }
 
     private void RefreshDrivesButton_Click(object sender, RoutedEventArgs e) => RefreshDrives();
@@ -63,6 +70,29 @@ public partial class MainWindow : Window
             DriveStatusText.Text = $"{_drives.Count} optical drive(s) detected; {readyCount} with media inserted.";
         }
         UpdateScanAvailability();
+        var selected = DriveComboBox.SelectedItem as OpticalDrive;
+        if (_currentDiscDriveName is not null &&
+            string.Equals(_currentDiscDriveName, selected?.Name, StringComparison.OrdinalIgnoreCase) &&
+            selected?.HasMedia != true)
+        {
+            ClearCurrentDisc();
+            ScanStatusText.Text = (selected?.Name ?? "The selected drive") + " is empty. Previous disc data cleared.";
+        }
+    }
+
+    private void ClearCurrentDisc()
+    {
+        _currentDiscId = null;
+        _currentBarcode = null;
+        _currentMediaType = "Audio CD";
+        _currentDiscDriveName = null;
+        BarcodeTextBox.Clear();
+        ManualTitleTextBox.Clear();
+        TrackDetailsText.Text = "No disc inserted. Insert a disc and select Scan to read its contents.";
+        IdentificationResultsText.Text = "No identification has been attempted.";
+        CandidateComboBox.ItemsSource = null;
+        CandidateComboBox.SelectedIndex = -1;
+        ConfirmCandidateButton.IsEnabled = false;
     }
 
     private void DriveComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -71,7 +101,7 @@ public partial class MainWindow : Window
     private void UpdateScanAvailability()
     {
         var selectedDrive = DriveComboBox.SelectedItem as OpticalDrive;
-        ScanButton.IsEnabled = selectedDrive?.HasMedia == true;
+        ScanButton.IsEnabled = selectedDrive?.HasMedia == true && !_isScanning;
         if (selectedDrive is null)
             ScanStatusText.Text = "Select a drive containing a disc.";
         else if (!selectedDrive.HasMedia)
@@ -85,6 +115,8 @@ public partial class MainWindow : Window
         if (DriveComboBox.SelectedItem is not OpticalDrive selectedDrive)
             return;
 
+        _isScanning = true;
+        _currentDiscDriveName = selectedDrive.Name;
         ScanButton.IsEnabled = false;
         RefreshDrivesButton.IsEnabled = false;
         TrackDetailsText.Text = "Reading disc table of contents...";
@@ -237,6 +269,7 @@ public partial class MainWindow : Window
         }
         finally
         {
+            _isScanning = false;
             RefreshDrivesButton.IsEnabled = true;
             var scanResultStatus = ScanStatusText.Text;
             try
