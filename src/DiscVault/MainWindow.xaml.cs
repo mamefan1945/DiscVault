@@ -80,11 +80,11 @@ public partial class MainWindow : Window
             var audioCount = tracks.Count(track => !track.IsDataTrack);
             var dataCount = tracks.Count(track => track.IsDataTrack);
             var lines = tracks.Select(track =>
-                $"Track {track.Number:00}  {track.Start:mm\\:ss}  {track.Duration:mm\\:ss}  {(track.IsDataTrack ? "Data" : "Audio")}");
+                $"Track {track.Number:00}  {(int)track.Start.TotalMinutes:00}:{track.Start.Seconds:00}  {(int)track.Duration.TotalMinutes:00}:{track.Duration.Seconds:00}  {(track.IsDataTrack ? "Data" : "Audio")}");
             TrackDetailsText.Text = string.Join(Environment.NewLine, lines);
             ScanStatusText.Text = $"Read {tracks.Count} track(s): {audioCount} audio, {dataCount} data. Album identification is not yet connected.";
         }
-        catch (Exception ex) when (ex is Win32Exception or IOException or InvalidDataException)
+        catch (Exception ex) when (ex is Win32Exception or IOException)
         {
             TrackDetailsText.Text = "No CD track list was returned.";
             ScanStatusText.Text = ex.Message;
