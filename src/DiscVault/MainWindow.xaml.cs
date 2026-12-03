@@ -240,6 +240,7 @@ public partial class MainWindow : Window
                 {
                     MediaType = DiscMediaType.AudioCd,
                     DiscId = discId,
+                    MusicBrainzToc = MusicBrainzDiscId.CreateToc(tracks),
                     Barcode = _currentBarcode,
                     TrackDurationsSeconds = tracks.Where(track => !track.IsDataTrack)
                         .Select(track => (int)Math.Round(track.Duration.TotalSeconds)).ToArray()
