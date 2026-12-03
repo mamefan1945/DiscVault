@@ -43,12 +43,14 @@ Candidates are not automatically collapsed into one answer. The application will
 - Windows CD table-of-contents reading for audio/data tracks, including track numbers, start positions, durations, and data-track flags.
 - MusicBrainz Disc ID generation from the CD TOC and live release lookup through the MusicBrainz web service.
 - Disc identification coordinator that runs enabled providers independently and retains each candidate's provider provenance and isolated provider failures.
-- Discogs barcode lookup provider, with the token resolved through an injected credential resolver (the Windows Credential Manager integration and settings UI remain to be wired up).
-- Local JSON catalog persisted under the current user's LocalAppData folder. Each confirmation creates a separate physical-copy record; duplicate discs are intentionally preserved.
+- Independent identification sources: MusicBrainz by CD Disc ID, Discogs by barcode, and TMDB by a user-entered DVD movie title. Results retain provider provenance and provider failures are isolated.
+- Discogs personal token and TMDB API key are stored using Windows Credential Manager; neither is written to the catalog or application settings file.
+- DVD fallback scanning checks the mounted volume for VIDEO_TS, IFO, and VOB files and reports volume label and video-file size. A user-entered title can be searched against TMDB.
+- Local JSON catalog persisted under the current user's LocalAppData folder. Confirmed matches and manually entered titles are stored as separate physical-copy records; duplicate discs are intentionally preserved.
 - First-pass track-duration matcher for ranking candidate albums against digital-library tracks.
 - GitHub Actions workflow runs unit tests, builds the WPF app, and publishes a self-contained Windows x64 artifact.
 
-Still to implement: Windows Credential Manager integration and provider settings UI; actual Plex, Jellyfin, Subsonic, and filesystem collection connectors; comparison UI across multiple enabled collections; DVD Video filesystem/IFO parsing and movie metadata providers; manual catalog entry/edit/delete; richer catalog browsing and duplicate-management UI. The Discogs provider has a usable integration point but needs a user-configured token resolver. DVD parsing and collection comparison are not yet implemented. The duration matcher remains a ranking primitive, not a complete album-identification algorithm.
+Still to implement: actual Plex, Jellyfin, Subsonic, and filesystem collection connectors; settings UI for enabling/configuring multiple collection sources; collection comparison UI; deeper DVD IFO parsing and automatic movie identification without a user-entered title; catalog browsing, editing, and deletion; and richer duplicate-management UI. DVD filesystem recognition is not a full DVD metadata parser. The duration matcher remains a ranking primitive, not a complete album-identification algorithm.
 
 ## Build and test
 
