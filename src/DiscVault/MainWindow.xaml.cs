@@ -21,6 +21,8 @@ public partial class MainWindow : Window
     private string _currentMediaType = "Audio CD";
     private string? _currentDiscDriveName;
     private bool _isScanning;
+    private string? _mciAlias;
+    private string? _dvdVolumeLabel;
     private readonly DispatcherTimer _driveMonitor = new() { Interval = TimeSpan.FromSeconds(2) };
     private IReadOnlyList<OpticalDrive> _drives = Array.Empty<OpticalDrive>();
 
@@ -71,6 +73,11 @@ public partial class MainWindow : Window
         }
         UpdateScanAvailability();
         var selected = DriveComboBox.SelectedItem as OpticalDrive;
+        EjectButton.IsEnabled = selected is not null && selected.HasMedia;
+        LoadTrayButton.IsEnabled = selected is not null && !selected.HasMedia;
+        PlayButton.IsEnabled = selected?.HasMedia == true && _currentMediaType == "Audio CD";
+        PauseButton.IsEnabled = PlayButton.IsEnabled;
+        StopButton.IsEnabled = PlayButton.IsEnabled;
         if (_currentDiscDriveName is not null &&
             string.Equals(_currentDiscDriveName, selected?.Name, StringComparison.OrdinalIgnoreCase) &&
             selected?.HasMedia != true)
@@ -93,6 +100,11 @@ public partial class MainWindow : Window
         CandidateComboBox.ItemsSource = null;
         CandidateComboBox.SelectedIndex = -1;
         ConfirmCandidateButton.IsEnabled = false;
+        EditTitleTextBox.Clear();
+        EditArtistTextBox.Clear();
+        EditYearTextBox.Clear();
+        _dvdVolumeLabel = null;
+        CloseAudioPlayback();
     }
 
     private void DriveComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -140,6 +152,7 @@ public partial class MainWindow : Window
             {
                 _currentDiscId = null;
                 _currentMediaType = "DVD";
+                _dvdVolumeLabel = mountedDvd.VolumeLabel;
                 _currentBarcode = string.IsNullOrWhiteSpace(BarcodeTextBox.Text) ? null : BarcodeTextBox.Text.Trim();
                 CandidateComboBox.ItemsSource = null;
                 CandidateComboBox.SelectedIndex = -1;
@@ -199,6 +212,7 @@ public partial class MainWindow : Window
             var lines = tracks.Select(track =>
                 $"Track {track.Number:00}  {(int)track.Start.TotalMinutes:00}:{track.Start.Seconds:00}  {(int)track.Duration.TotalMinutes:00}:{track.Duration.Seconds:00}  {(track.IsDataTrack ? "Data" : "Audio")}");
             _currentMediaType = "Audio CD";
+            PlayButton.IsEnabled = PauseButton.IsEnabled = StopButton.IsEnabled = true;
             var discId = MusicBrainzDiscId.Create(tracks);
             _currentDiscId = discId;
             _currentBarcode = string.IsNullOrWhiteSpace(BarcodeTextBox.Text) ? null : BarcodeTextBox.Text.Trim();
@@ -374,7 +388,74 @@ public partial class MainWindow : Window
     }
 
     private void CandidateComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
-        => ConfirmCandidateButton.IsEnabled = CandidateComboBox.SelectedItem is DiscIdentificationCandidate;
+    {
+        if (CandidateComboBox.SelectedItem is not DiscIdentificationCandidate candidate)
+        {
+            ConfirmCandidateButton.IsEnabled = false;
+            return;
+        }
+        EditTitleTextBox.Text = candidate.Title;
+        EditArtistTextBox.Text = candidate.ArtistOrDirector ?? "";
+        EditYearTextBox.Text = candidate.Year?.ToString() ?? "";
+        ConfirmCandidateButton.IsEnabled = true;
+    }
+
+    private void EjectButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (DriveComboBox.SelectedItem is not OpticalDrive drive) return;
+        try
+        {
+            CloseAudioPlayback();
+            WindowsOpticalDrive.Eject(drive.Name);
+            ClearCurrentDisc();
+            ScanStatusText.Text = $"Eject requested for {drive.Name}.";
+            RefreshDrives();
+        }
+        catch (Exception ex) { ScanStatusText.Text = $"Eject failed: {ex.Message}"; }
+    }
+
+    private void LoadTrayButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (DriveComboBox.SelectedItem is not OpticalDrive drive) return;
+        try { WindowsOpticalDrive.Load(drive.Name); ScanStatusText.Text = $"Close-tray request sent to {drive.Name}."; RefreshDrives(); }
+        catch (Exception ex) { ScanStatusText.Text = $"Could not close tray: {ex.Message}"; }
+    }
+
+    private void PlayButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (DriveComboBox.SelectedItem is not OpticalDrive drive || _currentMediaType != "Audio CD") return;
+        try
+        {
+            if (_mciAlias is null)
+            {
+                _mciAlias = "discVaultCd";
+                MciSendString($"open {drive.Name.TrimEnd('\\')} type cdaudio alias {_mciAlias}", null, 0, IntPtr.Zero);
+                MciSendString($"set {_mciAlias} time format tmsf", null, 0, IntPtr.Zero);
+            }
+            MciSendString($"play {_mciAlias}", null, 0, IntPtr.Zero);
+        }
+        catch (Exception ex) { ScanStatusText.Text = $"CD playback could not start: {ex.Message}"; }
+    }
+
+    private void PauseButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_mciAlias is not null) MciSendString($"pause {_mciAlias}", null, 0, IntPtr.Zero);
+    }
+
+    private void StopButton_Click(object sender, RoutedEventArgs e) => CloseAudioPlayback();
+
+    private void CloseAudioPlayback()
+    {
+        if (_mciAlias is not null)
+        {
+            MciSendString($"stop {_mciAlias}", null, 0, IntPtr.Zero);
+            MciSendString($"close {_mciAlias}", null, 0, IntPtr.Zero);
+            _mciAlias = null;
+        }
+    }
+
+    [System.Runtime.InteropServices.DllImport("winmm.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    private static extern int MciSendString(string command, System.Text.StringBuilder? returnValue, int returnLength, IntPtr callback);
 
     private void SettingsButton_Click(object sender, RoutedEventArgs e)
     {
@@ -404,13 +485,29 @@ public partial class MainWindow : Window
     {
         if (CandidateComboBox.SelectedItem is not DiscIdentificationCandidate candidate)
             return;
+        var editedTitle = EditTitleTextBox.Text.Trim();
+        if (string.IsNullOrWhiteSpace(editedTitle))
+        {
+            ScanStatusText.Text = "A title is required before saving.";
+            return;
+        }
+        int? editedYear = null;
+        if (!string.IsNullOrWhiteSpace(EditYearTextBox.Text))
+        {
+            if (!int.TryParse(EditYearTextBox.Text.Trim(), out var parsedYear) || parsedYear < 1888 || parsedYear > DateTime.Now.Year + 5)
+            {
+                ScanStatusText.Text = "Enter a valid four-digit year, or leave the year blank.";
+                return;
+            }
+            editedYear = parsedYear;
+        }
         try
         {
             await _catalogStore.AddAsync(new CatalogEntry
             {
-                Title = candidate.Title,
-                ArtistOrDirector = candidate.ArtistOrDirector,
-                Year = candidate.Year,
+                Title = editedTitle,
+                ArtistOrDirector = string.IsNullOrWhiteSpace(EditArtistTextBox.Text) ? null : EditArtistTextBox.Text.Trim(),
+                Year = editedYear,
                 MediaType = _currentMediaType,
                 DiscId = _currentDiscId,
                 Barcode = _currentBarcode,
