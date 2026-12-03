@@ -255,8 +255,37 @@
                             <TextBlock Text="Identification results" Style="{StaticResource SectionTitle}"/>
                             <TextBlock x:Name="IdentificationResultsText" Text="No identification has been attempted."
                                        FontSize="12" Foreground="#52647B" TextWrapping="Wrap"/>
-                            <ComboBox x:Name="CandidateComboBox" DisplayMemberPath="Title" Margin="0,12,0,12"
-                                      IsEnabled="False" SelectionChanged="CandidateComboBox_SelectionChanged"/>
+                            <TextBlock Text="MATCHES — SELECT THE CORRECT RELEASE" FontSize="10" FontWeight="Bold"
+                                       Foreground="#68778D" Margin="0,12,0,6"/>
+                            <TextBlock Text="If more than one result appears, click the matching release below. The selected result fills in the review fields."
+                                       FontSize="11" Foreground="#52647B" TextWrapping="Wrap" Margin="0,0,0,7"/>
+                            <ListBox x:Name="CandidateListBox" MinHeight="90" MaxHeight="230"
+                                     IsEnabled="False" SelectionChanged="CandidateListBox_SelectionChanged"
+                                     BorderBrush="#CBD5E1" BorderThickness="1" Background="#FFFFFF"
+                                     ScrollViewer.VerticalScrollBarVisibility="Auto">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Padding="9,7" BorderBrush="#E8EDF4" BorderThickness="0,0,0,1">
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" Foreground="#1E293B"
+                                                           TextWrapping="Wrap"/>
+                                                <TextBlock FontSize="11" Foreground="#52647B" TextWrapping="Wrap">
+                                                    <Run Text="{Binding ArtistOrDirector}"/>
+                                                    <Run Text="  "/>
+                                                    <Run Text="{Binding Year}"/>
+                                                </TextBlock>
+                                                <TextBlock FontSize="10" Foreground="#64748B">
+                                                    <Run Text="{Binding ProviderName}"/>
+                                                    <Run Text="  •  Match score "/>
+                                                    <Run Text="{Binding Confidence}"/>
+                                                </TextBlock>
+                                                <TextBlock Text="{Binding Detail}" FontSize="10" Foreground="#64748B"
+                                                           TextWrapping="Wrap"/>
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
                             <Separator Margin="0,0,0,12" Background="#E8EDF4"/>
                             <TextBlock Text="REVIEW BEFORE SAVING" FontSize="10" FontWeight="Bold" Foreground="#68778D" Margin="0,0,0,10"/>
                             <Grid>
