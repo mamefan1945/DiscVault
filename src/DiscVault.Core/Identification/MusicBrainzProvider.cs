@@ -27,25 +27,8 @@ public sealed class MusicBrainzProvider(HttpClient httpClient) : IDiscIdentifica
             var baseUri = settings.ServiceUri ?? new Uri("https://musicbrainz.org/");
             var endpoint = new Uri(baseUri,
                 $"ws/2/discid/{Uri.EscapeDataString(input.DiscId)}?fmt=json&inc=artists+recordings");
-            using var message = new HttpRequestMessage(HttpMethod.Get, endpoint);
-            message.Headers.UserAgent.ParseAdd("DiscVault/0.1.0 (https://github.com/mamefan1945/DiscVault)");
-            HttpResponseMessage response;
-            try
-            {
-                response = await httpClient.SendAsync(message, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
-                    .ConfigureAwait(false);
-            }
-            catch (HttpRequestException ex)
-            {
-                var detail = ex.InnerException?.Message;
-                throw new HttpRequestException(
-                    $"Could not reach MusicBrainz at {baseUri.Host}. Check internet access, DNS, firewall/proxy, and TLS settings." +
-                    (string.IsNullOrWhiteSpace(detail) ? "" : $" Network detail: {detail}"), ex);
-            }
-            catch (TaskCanceledException ex) when (!cancellationToken.IsCancellationRequested)
-            {
-                throw new TimeoutException($"MusicBrainz did not respond within the request timeout ({httpClient.Timeout}).", ex);
-            }
+            var response = await SendWithRetryAsync(httpClient, endpoint, baseUri, cancellationToken)
+                .ConfigureAwait(false);
 
             using (response)
             {
@@ -92,6 +75,60 @@ public sealed class MusicBrainzProvider(HttpClient httpClient) : IDiscIdentifica
         {
             RateLimit.Release();
         }
+    }
+
+    private static async Task<HttpResponseMessage> SendWithRetryAsync(
+        HttpClient client, Uri endpoint, Uri baseUri, CancellationToken cancellationToken)
+    {
+        const int maxAttempts = 3;
+        for (var attempt = 1; ; attempt++)
+        {
+            using var message = new HttpRequestMessage(HttpMethod.Get, endpoint);
+            message.Headers.UserAgent.ParseAdd("DiscVault/0.1.0 (https://github.com/mamefan1945/DiscVault)");
+            HttpResponseMessage response;
+            try
+            {
+                response = await client.SendAsync(message, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
+                    .ConfigureAwait(false);
+            }
+            catch (HttpRequestException ex)
+            {
+                var detail = ex.InnerException?.Message;
+                throw new HttpRequestException(
+                    $"Could not reach MusicBrainz at {baseUri.Host}. Check internet access, DNS, firewall/proxy, and TLS settings." +
+                    (string.IsNullOrWhiteSpace(detail) ? "" : $" Network detail: {detail}"), ex);
+            }
+            catch (TaskCanceledException ex) when (!cancellationToken.IsCancellationRequested)
+            {
+                throw new TimeoutException($"MusicBrainz did not respond within the request timeout ({client.Timeout}).", ex);
+            }
+
+            if (response.StatusCode != HttpStatusCode.ServiceUnavailable && (int)response.StatusCode != 429)
+                return response;
+
+            if (attempt >= maxAttempts)
+            {
+                var status = (int)response.StatusCode;
+                var reason = response.ReasonPhrase;
+                response.Dispose();
+                throw new HttpRequestException(
+                    $"MusicBrainz is temporarily unavailable (HTTP {status} {reason}). Disc data is intact; try identification again later.");
+            }
+
+            var delay = GetRetryDelay(response, attempt);
+            response.Dispose();
+            await Task.Delay(delay, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    private static TimeSpan GetRetryDelay(HttpResponseMessage response, int attempt)
+    {
+        var retryAfter = response.Headers.RetryAfter;
+        if (retryAfter?.Delta is { } delta)
+            return TimeSpan.FromSeconds(Math.Clamp(delta.TotalSeconds, 1, 30));
+        if (retryAfter?.Date is { } date)
+            return TimeSpan.FromSeconds(Math.Clamp((date - DateTimeOffset.UtcNow).TotalSeconds, 1, 30));
+        return TimeSpan.FromSeconds(attempt == 1 ? 2 : 5);
     }
 
     private static string? GetString(JsonElement element, string name)
