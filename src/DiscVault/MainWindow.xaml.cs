@@ -254,15 +254,11 @@ public partial class MainWindow : Window
                 CandidateListBox.SelectedIndex = report.Candidates.Count > 0 ? 0 : -1;
                 ConfirmCandidateButton.IsEnabled = report.Candidates.Count > 0;
                 if (report.Candidates.Count == 0)
-                    IdentificationResultsText.Text = "No matches were found. Check the connection, enter a title or barcode if available, then retry.";
+                    IdentificationResultsText.Text = "No matches were found. Check the connection, enter a title or barcode if available, then retry."; 
                 else if (report.Candidates.Count > 1)
-                    IdentificationResultsText.Text = $"Found {report.Candidates.Count} possible matches from {configuredProviders.Count} lookup provider(s). Select the correct release in the MATCHES list below.";
+                    IdentificationResultsText.Text = $"Found {report.Candidates.Count} possible matches from {configuredProviders.Count} lookup provider(s). Select the correct release in the MATCHES list below."; 
                 else
-                    IdentificationResultsText.Text = "One possible match was found. Review the details below; a strong exact match is added automatically.";
-                else
-                    IdentificationResultsText.Text = string.Join(Environment.NewLine + Environment.NewLine,
-                        report.Candidates.Select(candidate =>
-                            $"{candidate.Title}{(candidate.ArtistOrDirector is null ? "" : $" — {candidate.ArtistOrDirector}")}{(candidate.Year is null ? "" : $" ({candidate.Year})")}{Environment.NewLine}{candidate.ResultUri}"));
+                    IdentificationResultsText.Text = $"One possible match: {report.Candidates[0].Title}. Reviewing and adding the single result automatically."; 
                 if (report.Failures.Count > 0)
                     IdentificationResultsText.Text += Environment.NewLine + Environment.NewLine +
                         string.Join(Environment.NewLine, report.Failures.Select(failure => $"{failure.Provider}: {failure.Message}"));
@@ -325,8 +321,8 @@ public partial class MainWindow : Window
                             : string.Join(Environment.NewLine + Environment.NewLine, movieReport.Candidates.Select(candidate =>
                                 $"{candidate.Title}{(candidate.Year is null ? "" : $" ({candidate.Year})")}{Environment.NewLine}{candidate.Detail ?? candidate.ResultUri?.ToString() ?? candidate.ProviderName}"));
                         if (movieReport.Candidates.Count == 1)
-                        await SaveCandidateToCatalogAsync(movieReport.Candidates[0], automatic: true);
-                    if (movieReport.Failures.Count > 0)
+                            await SaveCandidateToCatalogAsync(movieReport.Candidates[0], automatic: true);
+                        if (movieReport.Failures.Count > 0)
                             IdentificationResultsText.Text += Environment.NewLine + string.Join(Environment.NewLine,
                                 movieReport.Failures.Select(failure => $"{failure.Provider}: {failure.Message}"));
                     }
