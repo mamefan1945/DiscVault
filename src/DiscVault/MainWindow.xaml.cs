@@ -3,6 +3,7 @@ using System.IO;
 using System.Net.Http;
 using System.Windows;
 using System.Windows.Controls;
+using DiscVault.Core.Catalog;
 using DiscVault.Core.Identification;
 using DiscVault.Core.OpticalDisc;
 
@@ -11,12 +12,16 @@ namespace DiscVault;
 public partial class MainWindow : Window
 {
     private static readonly HttpClient IdentificationHttpClient = new();
+    private readonly JsonCatalogStore _catalogStore = new();
+    private string? _currentDiscId;
+    private string? _currentBarcode;
     private IReadOnlyList<OpticalDrive> _drives = Array.Empty<OpticalDrive>();
 
     public MainWindow()
     {
         InitializeComponent();
         RefreshDrives();
+        Loaded += async (_, _) => await RefreshCatalogAsync();
     }
 
     private void RefreshDrivesButton_Click(object sender, RoutedEventArgs e) => RefreshDrives();
@@ -86,6 +91,10 @@ public partial class MainWindow : Window
             var lines = tracks.Select(track =>
                 $"Track {track.Number:00}  {(int)track.Start.TotalMinutes:00}:{track.Start.Seconds:00}  {(int)track.Duration.TotalMinutes:00}:{track.Duration.Seconds:00}  {(track.IsDataTrack ? "Data" : "Audio")}");
             var discId = MusicBrainzDiscId.Create(tracks);
+            _currentDiscId = discId;
+            _currentBarcode = string.IsNullOrWhiteSpace(BarcodeTextBox.Text) ? null : BarcodeTextBox.Text.Trim();
+            CandidateComboBox.ItemsSource = null;
+            ConfirmCandidateButton.IsEnabled = false;
             TrackDetailsText.Text = string.Join(Environment.NewLine, lines)
                 + Environment.NewLine + Environment.NewLine + $"MusicBrainz Disc ID: {discId}";
             ScanStatusText.Text = $"Read {tracks.Count} track(s): {audioCount} audio, {dataCount} data. Looking up the disc...";
@@ -97,7 +106,7 @@ public partial class MainWindow : Window
                 {
                     MediaType = DiscMediaType.AudioCd,
                     DiscId = discId,
-                    Barcode = string.IsNullOrWhiteSpace(BarcodeTextBox.Text) ? null : BarcodeTextBox.Text.Trim(),
+                    Barcode = _currentBarcode,
                     TrackDurationsSeconds = tracks.Where(track => !track.IsDataTrack)
                         .Select(track => (int)Math.Round(track.Duration.TotalSeconds)).ToArray()
                 };
@@ -109,8 +118,11 @@ public partial class MainWindow : Window
                 var provider = new MusicBrainzProvider(IdentificationHttpClient);
                 var report = await new DiscIdentificationCoordinator([(provider, settings)])
                     .IdentifyAsync(input);
+                CandidateComboBox.ItemsSource = report.Candidates;
+                CandidateComboBox.SelectedIndex = report.Candidates.Count > 0 ? 0 : -1;
+                ConfirmCandidateButton.IsEnabled = report.Candidates.Count > 0;
                 if (report.Candidates.Count == 0)
-                    IdentificationResultsText.Text = "MusicBrainz returned no release matches. You can still catalog the disc manually.";
+                    IdentificationResultsText.Text = "MusicBrainz returned no release matches. No catalog entry was created.";
                 else
                     IdentificationResultsText.Text = string.Join(Environment.NewLine + Environment.NewLine,
                         report.Candidates.Select(candidate =>
@@ -119,6 +131,8 @@ public partial class MainWindow : Window
             }
             catch (Exception lookupError)
             {
+                CandidateComboBox.ItemsSource = null;
+                ConfirmCandidateButton.IsEnabled = false;
                 IdentificationResultsText.Text = $"MusicBrainz lookup failed: {lookupError.Message}";
                 ScanStatusText.Text = "The disc was read successfully, but online identification failed.";
             }
@@ -133,6 +147,47 @@ public partial class MainWindow : Window
             RefreshDrivesButton.IsEnabled = true;
             RefreshDrives();
         }
+    }
+
+    private void CandidateComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        => ConfirmCandidateButton.IsEnabled = CandidateComboBox.SelectedItem is DiscIdentificationCandidate;
+
+    private async void ConfirmCandidateButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (CandidateComboBox.SelectedItem is not DiscIdentificationCandidate candidate)
+            return;
+        try
+        {
+            await _catalogStore.AddAsync(new CatalogEntry
+            {
+                Title = candidate.Title,
+                ArtistOrDirector = candidate.ArtistOrDirector,
+                Year = candidate.Year,
+                MediaType = "Audio CD",
+                DiscId = _currentDiscId,
+                Barcode = _currentBarcode,
+                IdentificationProvider = candidate.ProviderName
+            });
+            await RefreshCatalogAsync();
+            ScanStatusText.Text = $"Added \"{candidate.Title}\" to your catalog as a physical copy.";
+        }
+        catch (Exception ex)
+        {
+            ScanStatusText.Text = $"Could not save the catalog entry: {ex.Message}";
+        }
+    }
+
+    private async Task RefreshCatalogAsync()
+    {
+        var entries = await _catalogStore.LoadAsync();
+        MusicCdCountText.Text = entries.Count(entry => entry.MediaType == "Audio CD").ToString();
+        DvdCountText.Text = entries.Count(entry => entry.MediaType == "DVD").ToString();
+        DuplicateCountText.Text = entries.Where(entry => !string.IsNullOrWhiteSpace(entry.DiscId))
+            .GroupBy(entry => entry.DiscId).Sum(group => Math.Max(0, group.Count() - 1)).ToString();
+        CatalogItemsText.Text = entries.Count == 0
+            ? "Your catalog is empty. Scan a disc and confirm a match to add a physical copy."
+            : string.Join(Environment.NewLine, entries.OrderByDescending(entry => entry.AddedAtUtc).Take(6)
+                .Select(entry => $"{entry.Title}{(entry.ArtistOrDirector is null ? "" : $" — {entry.ArtistOrDirector}")}"));
     }
 
     private sealed record OpticalDrive(string Name, bool HasMedia)
