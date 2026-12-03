@@ -203,9 +203,13 @@
                             <TextBlock Text="Disc contents" Style="{StaticResource SectionTitle}"/>
                             <Border Background="#F7F9FC" BorderBrush="#E7ECF3" BorderThickness="1" CornerRadius="8" Padding="13">
                                 <ScrollViewer MaxHeight="240" VerticalScrollBarVisibility="Auto">
-                                    <TextBlock x:Name="TrackDetailsText" Text="No disc has been read yet."
-                                               FontFamily="Consolas" FontSize="12" Foreground="#33445D"
-                                               TextWrapping="Wrap"/>
+                                    <TextBox x:Name="TrackDetailsText" Text="No disc has been read yet."
+                                             FontFamily="Consolas" FontSize="12" Foreground="#33445D"
+                                             TextWrapping="Wrap" AcceptsReturn="True"
+                                             IsReadOnly="True" IsTabStop="True"
+                                             BorderThickness="0" Background="Transparent"
+                                             Padding="0" VerticalScrollBarVisibility="Disabled"
+                                             HorizontalScrollBarVisibility="Disabled"/>
                                 </ScrollViewer>
                             </Border>
                         </StackPanel>
