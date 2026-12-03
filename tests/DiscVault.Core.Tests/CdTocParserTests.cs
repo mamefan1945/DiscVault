@@ -49,8 +49,9 @@ public class CdTocParserTests
     {
         buffer[offset + 1] = control;
         buffer[offset + 2] = number;
-        buffer[offset + 4] = minute;
-        buffer[offset + 5] = second;
-        buffer[offset + 6] = frame;
+        buffer[offset + 4] = 0; // Reserved byte in TRACK_DATA.Address.Msf.
+        buffer[offset + 5] = minute;
+        buffer[offset + 6] = second;
+        buffer[offset + 7] = frame;
     }
 }
