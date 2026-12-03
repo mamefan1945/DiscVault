@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Http.Headers;
 using System.Text.Json;
 
 namespace DiscVault.Core.Identification;
@@ -9,13 +8,14 @@ public sealed class MusicBrainzProvider(HttpClient httpClient) : IDiscIdentifica
 {
     private static readonly SemaphoreSlim RateLimit = new(1, 1);
     private static DateTimeOffset _lastRequestUtc;
-    public string Name => "MusicBrainz";
+    public IdentificationProviderType ProviderType => IdentificationProviderType.MusicBrainz;
 
-    public async Task<IReadOnlyList<DiscCandidate>> IdentifyAsync(
-        DiscIdentificationRequest request, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<DiscIdentificationCandidate>> IdentifyAsync(
+        IdentificationProviderSettings settings, DiscIdentificationInput input,
+        CancellationToken cancellationToken = default)
     {
-        if (string.IsNullOrWhiteSpace(request.MusicBrainzDiscId))
-            return Array.Empty<DiscCandidate>();
+        if (string.IsNullOrWhiteSpace(input.DiscId))
+            return Array.Empty<DiscIdentificationCandidate>();
 
         await RateLimit.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
@@ -24,35 +24,41 @@ public sealed class MusicBrainzProvider(HttpClient httpClient) : IDiscIdentifica
             if (wait > TimeSpan.Zero)
                 await Task.Delay(wait, cancellationToken).ConfigureAwait(false);
 
-            using var message = new HttpRequestMessage(HttpMethod.Get,
-                $"https://musicbrainz.org/ws/2/discid/{Uri.EscapeDataString(request.MusicBrainzDiscId)}?fmt=json&inc=artists+recordings");
+            var baseUri = settings.ServiceUri ?? new Uri("https://musicbrainz.org/");
+            var endpoint = new Uri(baseUri,
+                $"ws/2/discid/{Uri.EscapeDataString(input.DiscId)}?fmt=json&inc=artists+recordings");
+            using var message = new HttpRequestMessage(HttpMethod.Get, endpoint);
             message.Headers.UserAgent.ParseAdd("DiscVault/0.1.0 (https://github.com/mamefan1945/DiscVault)");
             using var response = await httpClient.SendAsync(message, cancellationToken).ConfigureAwait(false);
             _lastRequestUtc = DateTimeOffset.UtcNow;
 
             if (response.StatusCode == HttpStatusCode.NotFound)
-                return Array.Empty<DiscCandidate>();
+                return Array.Empty<DiscIdentificationCandidate>();
             response.EnsureSuccessStatusCode();
 
             await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
             using var document = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken).ConfigureAwait(false);
             if (!document.RootElement.TryGetProperty("releases", out var releases) ||
                 releases.ValueKind != JsonValueKind.Array)
-                return Array.Empty<DiscCandidate>();
+                return Array.Empty<DiscIdentificationCandidate>();
 
-            var results = new List<DiscCandidate>();
+            var results = new List<DiscIdentificationCandidate>();
             foreach (var release in releases.EnumerateArray())
             {
                 var id = GetString(release, "id");
                 var title = GetString(release, "title");
                 if (string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(title))
                     continue;
-
-                var artist = ReadArtist(release);
                 var date = GetString(release, "date");
-                results.Add(new DiscCandidate(Name, id, title, artist,
-                    date is { Length: >= 4 } ? date[..4] : date,
-                    $"https://musicbrainz.org/release/{id}", "CD table of contents / MusicBrainz Disc ID"));
+                int? year = date is { Length: >= 4 } && int.TryParse(date[..4], out var parsedYear)
+                    ? parsedYear : null;
+                results.Add(new DiscIdentificationCandidate
+                {
+                    ProviderId = settings.Id, ProviderName = settings.Name, ExternalId = id,
+                    Title = title, ArtistOrDirector = ReadArtist(release), Year = year,
+                    Confidence = 95, Detail = "Matched using CD table of contents / MusicBrainz Disc ID",
+                    ResultUri = new Uri($"https://musicbrainz.org/release/{id}")
+                });
             }
             return results;
         }
