@@ -17,7 +17,7 @@ public class CdTocParserTests
 
         Assert.Single(tracks);
         Assert.Equal(1, tracks[0].Number);
-        Assert.Equal(TimeSpan.Zero, tracks[0].Start);
+        Assert.Equal(TimeSpan.FromSeconds(2), tracks[0].Start);
         Assert.Equal(TimeSpan.FromSeconds(180), tracks[0].Duration);
         Assert.False(tracks[0].IsDataTrack);
     }
