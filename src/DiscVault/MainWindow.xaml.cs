@@ -233,7 +233,9 @@ public partial class MainWindow : Window
         finally
         {
             RefreshDrivesButton.IsEnabled = true;
+            var scanResultStatus = ScanStatusText.Text;
             RefreshDrives();
+            ScanStatusText.Text = scanResultStatus;
         }
     }
 
