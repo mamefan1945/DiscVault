@@ -25,7 +25,10 @@ jobs:
       - name: Display SDK information
         run: dotnet --info
 
-      - name: Build
+      - name: Run unit tests
+        run: dotnet test tests/DiscVault.Core.Tests/DiscVault.Core.Tests.csproj --configuration Release
+
+      - name: Build WPF application
         run: dotnet build src/DiscVault/DiscVault.csproj --configuration Release
 
       - name: Publish self-contained Windows x64 application
