@@ -55,7 +55,7 @@ public sealed class MusicBrainzProvider(HttpClient httpClient) : IDiscIdentifica
                 results.Add(new DiscIdentificationCandidate
                 {
                     ProviderId = settings.Id, ProviderName = settings.Name, ExternalId = id,
-                    Title = title, ArtistOrDirector = ReadArtist(release), Year = year,
+                    Title = title, ArtistOrDirector = ReadArtist(release), MusicBrainzArtistId = ReadArtistId(release), Tracks = ReadTracks(release), Year = year,
                     Confidence = 95, Detail = "Matched using CD table of contents / MusicBrainz Disc ID",
                     ResultUri = new Uri($"https://musicbrainz.org/release/{id}")
                 });
@@ -71,6 +71,44 @@ public sealed class MusicBrainzProvider(HttpClient httpClient) : IDiscIdentifica
     private static string? GetString(JsonElement element, string name)
         => element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String
             ? value.GetString() : null;
+
+    private static string? ReadArtistId(JsonElement release)
+    {
+        if (!release.TryGetProperty("artist-credit", out var credits) || credits.ValueKind != JsonValueKind.Array)
+            return null;
+        foreach (var credit in credits.EnumerateArray())
+            if (credit.TryGetProperty("artist", out var artist) && GetString(artist, "id") is { Length: > 0 } id)
+                return id;
+        return null;
+    }
+
+    private static IReadOnlyList<MusicBrainzTrack> ReadTracks(JsonElement release)
+    {
+        var tracks = new List<MusicBrainzTrack>();
+        if (!release.TryGetProperty("media", out var media) || media.ValueKind != JsonValueKind.Array)
+            return tracks;
+        foreach (var medium in media.EnumerateArray())
+        {
+            if (!medium.TryGetProperty("tracks", out var items) || items.ValueKind != JsonValueKind.Array)
+                continue;
+            foreach (var item in items.EnumerateArray())
+            {
+                var positionText = GetString(item, "position");
+                var position = item.TryGetProperty("position", out var pos) && pos.TryGetInt32(out var parsed)
+                    ? parsed : int.TryParse(positionText, out parsed) ? parsed : tracks.Count + 1;
+                if (!item.TryGetProperty("recording", out var recording))
+                    recording = item;
+                tracks.Add(new MusicBrainzTrack
+                {
+                    Position = position,
+                    Title = GetString(recording, "title") ?? GetString(item, "title"),
+                    RecordingId = GetString(recording, "id"),
+                    ArtistId = ReadArtistId(recording)
+                });
+            }
+        }
+        return tracks.OrderBy(track => track.Position).ToArray();
+    }
 
     private static string? ReadArtist(JsonElement release)
     {
