@@ -117,9 +117,18 @@ public partial class MainWindow : Window
 
         _isScanning = true;
         _currentDiscDriveName = selectedDrive.Name;
+        // A new scan starts a new disc session. Never leave the previous
+        // disc's TOC, ID, or lookup candidates visible if this read fails.
+        _currentDiscId = null;
+        _currentBarcode = null;
+        _currentMediaType = "Audio CD";
+        CandidateComboBox.ItemsSource = null;
+        CandidateComboBox.SelectedIndex = -1;
+        ConfirmCandidateButton.IsEnabled = false;
+        IdentificationResultsText.Text = "Identification has not been attempted for this disc.";
+        TrackDetailsText.Text = "Reading disc table of contents...";
         ScanButton.IsEnabled = false;
         RefreshDrivesButton.IsEnabled = false;
-        TrackDetailsText.Text = "Reading disc table of contents...";
         ScanStatusText.Text = $"Reading {selectedDrive.Name}...";
         try
         {
