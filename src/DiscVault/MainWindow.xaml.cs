@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -19,17 +20,15 @@ public partial class MainWindow : Window
     private void RefreshDrives()
     {
         var previousName = (DriveComboBox.SelectedItem as OpticalDrive)?.Name;
-
         _drives = DriveInfo.GetDrives()
             .Where(drive => drive.DriveType == DriveType.CDRom)
             .Select(drive =>
             {
-                var ready = false;
-                try { ready = drive.IsReady; }
+                var hasMedia = false;
+                try { hasMedia = WindowsOpticalDrive.HasMedia(drive.Name); }
+                catch (Win32Exception) { }
                 catch (IOException) { }
-                catch (UnauthorizedAccessException) { }
-
-                return new OpticalDrive(drive.Name, ready);
+                return new OpticalDrive(drive.Name, hasMedia);
             })
             .OrderBy(drive => drive.Name, StringComparer.OrdinalIgnoreCase)
             .ToArray();
@@ -48,7 +47,6 @@ public partial class MainWindow : Window
             var readyCount = _drives.Count(drive => drive.HasMedia);
             DriveStatusText.Text = $"{_drives.Count} optical drive(s) detected; {readyCount} with media inserted.";
         }
-
         UpdateScanAvailability();
     }
 
@@ -59,29 +57,43 @@ public partial class MainWindow : Window
     {
         var selectedDrive = DriveComboBox.SelectedItem as OpticalDrive;
         ScanButton.IsEnabled = selectedDrive?.HasMedia == true;
-
         if (selectedDrive is null)
             ScanStatusText.Text = "Select a drive containing a disc.";
         else if (!selectedDrive.HasMedia)
-            ScanStatusText.Text = $"{selectedDrive.Name} is ready, but no readable disc is detected.";
+            ScanStatusText.Text = $"{selectedDrive.Name} is empty or Windows cannot access its media.";
         else
-            ScanStatusText.Text = $"{selectedDrive.Name} has media inserted. Disc reading and identification are the next implementation step.";
+            ScanStatusText.Text = $"{selectedDrive.Name} reports media inserted. Select Scan to read its CD table of contents.";
     }
 
-    private void ScanButton_Click(object sender, RoutedEventArgs e)
+    private async void ScanButton_Click(object sender, RoutedEventArgs e)
     {
-        var selectedDrive = DriveComboBox.SelectedItem as OpticalDrive;
-        if (selectedDrive?.HasMedia != true)
-        {
-            UpdateScanAvailability();
+        if (DriveComboBox.SelectedItem is not OpticalDrive selectedDrive)
             return;
-        }
 
-        MessageBox.Show(
-            $"DiscVault detected media in {selectedDrive.Name}, but optical-disc reading and identification are not implemented in this preview yet.",
-            "Disc detected",
-            MessageBoxButton.OK,
-            MessageBoxImage.Information);
+        ScanButton.IsEnabled = false;
+        RefreshDrivesButton.IsEnabled = false;
+        TrackDetailsText.Text = "Reading disc table of contents...";
+        ScanStatusText.Text = $"Reading {selectedDrive.Name}...";
+        try
+        {
+            var tracks = await Task.Run(() => WindowsOpticalDrive.ReadCdToc(selectedDrive.Name));
+            var audioCount = tracks.Count(track => !track.IsDataTrack);
+            var dataCount = tracks.Count(track => track.IsDataTrack);
+            var lines = tracks.Select(track =>
+                $"Track {track.Number:00}  {track.Start:mm\\:ss}  {track.Duration:mm\\:ss}  {(track.IsDataTrack ? "Data" : "Audio")}");
+            TrackDetailsText.Text = string.Join(Environment.NewLine, lines);
+            ScanStatusText.Text = $"Read {tracks.Count} track(s): {audioCount} audio, {dataCount} data. Album identification is not yet connected.";
+        }
+        catch (Exception ex) when (ex is Win32Exception or IOException or InvalidDataException)
+        {
+            TrackDetailsText.Text = "No CD track list was returned.";
+            ScanStatusText.Text = ex.Message;
+        }
+        finally
+        {
+            RefreshDrivesButton.IsEnabled = true;
+            RefreshDrives();
+        }
     }
 
     private sealed record OpticalDrive(string Name, bool HasMedia)
