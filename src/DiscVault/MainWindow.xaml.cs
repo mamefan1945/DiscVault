@@ -455,6 +455,19 @@ public partial class MainWindow : Window
         EditTitleTextBox.Text = candidate.Title;
         EditArtistTextBox.Text = candidate.ArtistOrDirector ?? "";
         EditYearTextBox.Text = candidate.Year?.ToString() ?? "";
+        if (candidate.MusicBrainzArtistId is not null || candidate.Tracks.Count > 0)
+        {
+            var metadata = new List<string>();
+            if (candidate.ExternalId.Length > 0)
+                metadata.Add($"MusicBrainz release: {candidate.ExternalId}");
+            if (candidate.MusicBrainzArtistId is not null)
+                metadata.Add($"Artist ID: {candidate.MusicBrainzArtistId}");
+            if (candidate.Tracks.Count > 0)
+                metadata.Add("Track recordings:" + Environment.NewLine + string.Join(Environment.NewLine,
+                    candidate.Tracks.Select(track =>
+                        $"{track.Position,2}. {track.Title ?? "(untitled)"}  [{track.RecordingId ?? "no recording ID"}]")));
+            IdentificationResultsText.Text += Environment.NewLine + Environment.NewLine + string.Join(Environment.NewLine, metadata);
+        }
         ConfirmCandidateButton.IsEnabled = true;
     }
 
@@ -569,7 +582,14 @@ public partial class MainWindow : Window
                 MediaType = _currentMediaType,
                 DiscId = _currentDiscId,
                 Barcode = _currentBarcode,
-                IdentificationProvider = candidate.ProviderName
+                IdentificationProvider = candidate.ProviderName,
+                MusicBrainzReleaseId = candidate.ProviderName == "MusicBrainz" ? candidate.ExternalId : null,
+                MusicBrainzArtistId = candidate.MusicBrainzArtistId,
+                Tracks = candidate.Tracks.Select(track => new CatalogTrackMetadata
+                {
+                    Position = track.Position, Title = track.Title,
+                    RecordingId = track.RecordingId, ArtistId = track.ArtistId
+                }).ToArray()
             });
             await RefreshCatalogAsync();
             ScanStatusText.Text = $"Added \"{candidate.Title}\" to your catalog as a physical copy.";
