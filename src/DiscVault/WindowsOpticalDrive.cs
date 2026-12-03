@@ -21,8 +21,9 @@ internal static class WindowsOpticalDrive
         if (handle.IsInvalid)
             return false;
 
+        var mediaChangeCount = new byte[sizeof(uint)];
         return DeviceIoControl(handle, IoctlCdromCheckVerify, IntPtr.Zero, 0,
-            IntPtr.Zero, 0, out _, IntPtr.Zero);
+            mediaChangeCount, mediaChangeCount.Length, out _, IntPtr.Zero);
     }
 
     public static IReadOnlyList<CdTrack> ReadCdToc(string driveName)
