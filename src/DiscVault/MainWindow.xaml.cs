@@ -30,15 +30,16 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _driveMonitor = new() { Interval = TimeSpan.FromSeconds(2) };
     private IReadOnlyList<OpticalDrive> _drives = Array.Empty<OpticalDrive>();
     private bool _refreshingCatalog;
+    private readonly Dictionary<string, bool> _lastDriveMediaStates = new(StringComparer.OrdinalIgnoreCase);
 
     public MainWindow()
     {
         InitializeComponent();
-        RefreshDrives();
         _driveMonitor.Tick += (_, _) => { if (!_isScanning) RefreshDrives(); };
         Loaded += async (_, _) =>
         {
             await RefreshCatalogAsync();
+            RefreshDrives();
             _driveMonitor.Start();
         };
         Closed += (_, _) => _driveMonitor.Stop();
@@ -49,6 +50,7 @@ public partial class MainWindow : Window
     private void RefreshDrives()
     {
         var previousName = (DriveComboBox.SelectedItem as OpticalDrive)?.Name;
+        var previousMediaStates = new Dictionary<string, bool>(_lastDriveMediaStates, StringComparer.OrdinalIgnoreCase);
         _drives = DriveInfo.GetDrives()
             .Where(drive => drive.DriveType == DriveType.CDRom)
             .Select(drive =>
@@ -61,6 +63,8 @@ public partial class MainWindow : Window
             })
             .OrderBy(drive => drive.Name, StringComparer.OrdinalIgnoreCase)
             .ToArray();
+        _lastDriveMediaStates.Clear();
+        foreach (var drive in _drives) _lastDriveMediaStates[drive.Name] = drive.HasMedia;
 
         DriveComboBox.ItemsSource = _drives;
         DriveComboBox.SelectedItem = _drives.FirstOrDefault(drive => drive.Name == previousName)
@@ -78,6 +82,13 @@ public partial class MainWindow : Window
         }
         UpdateScanAvailability();
         var selected = DriveComboBox.SelectedItem as OpticalDrive;
+        if (selected?.HasMedia == true &&
+            (!previousMediaStates.TryGetValue(selected.Name, out var wasPresent) || !wasPresent) &&
+            !_isScanning)
+        {
+            ScanStatusText.Text = $"Disc detected in {selected.Name}. Reading and identifying automatically...";
+            _ = Dispatcher.BeginInvoke(new Action(() => ScanButton_Click(this, new RoutedEventArgs())));
+        }
         EjectButton.IsEnabled = selected is not null && selected.HasMedia;
         LoadTrayButton.IsEnabled = selected is not null && !selected.HasMedia;
         PlayButton.IsEnabled = selected?.HasMedia == true && _currentMediaType == "Audio CD";
@@ -102,8 +113,9 @@ public partial class MainWindow : Window
         ManualTitleTextBox.Clear();
         TrackDetailsText.Text = "No disc inserted. Insert a disc and select Scan to read its contents.";
         IdentificationResultsText.Text = "No identification has been attempted.";
-        CandidateComboBox.ItemsSource = null;
-        CandidateComboBox.SelectedIndex = -1;
+        CandidateListBox.ItemsSource = null;
+        CandidateListBox.IsEnabled = false;
+        CandidateListBox.SelectedIndex = -1;
         ConfirmCandidateButton.IsEnabled = false;
         IdentifyButton.IsEnabled = false;
         _currentTrackDurationsSeconds = Array.Empty<int>();
@@ -122,11 +134,11 @@ public partial class MainWindow : Window
         var selectedDrive = DriveComboBox.SelectedItem as OpticalDrive;
         ScanButton.IsEnabled = selectedDrive?.HasMedia == true && !_isScanning;
         if (selectedDrive is null)
-            ScanStatusText.Text = "Select a drive containing a disc.";
+            ScanStatusText.Text = "Insert a disc to start automatic identification.";
         else if (!selectedDrive.HasMedia)
             ScanStatusText.Text = $"{selectedDrive.Name} is empty or Windows cannot access its media.";
         else
-            ScanStatusText.Text = $"{selectedDrive.Name} reports media inserted. Select Scan to read its CD table of contents.";
+            ScanStatusText.Text = $"{selectedDrive.Name} disc detected. Reading and identifying automatically.";
     }
 
     private async void ScanButton_Click(object sender, RoutedEventArgs e)
@@ -162,7 +174,7 @@ public partial class MainWindow : Window
                 _dvdVolumeLabel = mountedDvd.VolumeLabel;
                 IdentifyButton.IsEnabled = true;
                 _currentBarcode = string.IsNullOrWhiteSpace(BarcodeTextBox.Text) ? null : BarcodeTextBox.Text.Trim();
-                CandidateComboBox.ItemsSource = null;
+                CandidateListBox.ItemsSource = null;
                 CandidateComboBox.SelectedIndex = -1;
                 ConfirmCandidateButton.IsEnabled = false;
                 var ifoList = mountedDvd.IfoFiles.Count == 0
