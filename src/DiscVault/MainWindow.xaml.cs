@@ -23,6 +23,7 @@ public partial class MainWindow : Window
     private bool _isScanning;
     private string? _mciAlias;
     private string? _dvdVolumeLabel;
+    private IReadOnlyList<int> _currentTrackDurationsSeconds = Array.Empty<int>();
     private readonly DispatcherTimer _driveMonitor = new() { Interval = TimeSpan.FromSeconds(2) };
     private IReadOnlyList<OpticalDrive> _drives = Array.Empty<OpticalDrive>();
 
@@ -100,6 +101,8 @@ public partial class MainWindow : Window
         CandidateComboBox.ItemsSource = null;
         CandidateComboBox.SelectedIndex = -1;
         ConfirmCandidateButton.IsEnabled = false;
+        IdentifyButton.IsEnabled = false;
+        _currentTrackDurationsSeconds = Array.Empty<int>();
         EditTitleTextBox.Clear();
         EditArtistTextBox.Clear();
         EditYearTextBox.Clear();
@@ -153,6 +156,7 @@ public partial class MainWindow : Window
                 _currentDiscId = null;
                 _currentMediaType = "DVD";
                 _dvdVolumeLabel = mountedDvd.VolumeLabel;
+                IdentifyButton.IsEnabled = true;
                 _currentBarcode = string.IsNullOrWhiteSpace(BarcodeTextBox.Text) ? null : BarcodeTextBox.Text.Trim();
                 CandidateComboBox.ItemsSource = null;
                 CandidateComboBox.SelectedIndex = -1;
@@ -212,6 +216,9 @@ public partial class MainWindow : Window
             var lines = tracks.Select(track =>
                 $"Track {track.Number:00}  {(int)track.Start.TotalMinutes:00}:{track.Start.Seconds:00}  {(int)track.Duration.TotalMinutes:00}:{track.Duration.Seconds:00}  {(track.IsDataTrack ? "Data" : "Audio")}");
             _currentMediaType = "Audio CD";
+            _currentTrackDurationsSeconds = tracks.Where(track => !track.IsDataTrack)
+                .Select(track => (int)Math.Round(track.Duration.TotalSeconds)).ToArray();
+            IdentifyButton.IsEnabled = true;
             PlayButton.IsEnabled = PauseButton.IsEnabled = StopButton.IsEnabled = true;
             var discId = MusicBrainzDiscId.Create(tracks);
             _currentDiscId = discId;
@@ -384,6 +391,57 @@ public partial class MainWindow : Window
         catch
         {
             // Diagnostics must never cause the application to fail.
+        }
+    }
+
+    private async void IdentifyButton_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            if (_currentMediaType == "DVD")
+            {
+                var title = ManualTitleTextBox.Text.Trim();
+                if (string.IsNullOrWhiteSpace(title))
+                {
+                    IdentificationResultsText.Text = "Enter the movie title first, then submit it for identification.";
+                    return;
+                }
+                if (WindowsCredentialStore.Read(TmdbCredentialReference) is null)
+                {
+                    IdentificationResultsText.Text = "Configure your TMDB API key in Settings before searching for DVD titles.";
+                    return;
+                }
+                var input = new DiscIdentificationInput
+                {
+                    MediaType = DiscMediaType.DvdVideo,
+                    Barcode = _currentBarcode,
+                    VolumeLabel = _dvdVolumeLabel,
+                    UserEnteredTitle = title
+                };
+                var provider = new TmdbMovieProvider(IdentificationHttpClient,
+                    (reference, _) => Task.FromResult(WindowsCredentialStore.Read(reference)));
+                var settings = new IdentificationProviderSettings
+                {
+                    Id = "tmdb-default", Type = IdentificationProviderType.Tmdb,
+                    Name = "TMDB", Enabled = true, CredentialReference = TmdbCredentialReference
+                };
+                var report = await new DiscIdentificationCoordinator([(provider, settings)]).IdentifyAsync(input);
+                CandidateComboBox.ItemsSource = report.Candidates;
+                CandidateComboBox.SelectedIndex = report.Candidates.Count > 0 ? 0 : -1;
+                IdentificationResultsText.Text = report.Candidates.Count == 0
+                    ? "TMDB returned no matches. You can edit the title and use the entered title option."
+                    : string.Join(Environment.NewLine + Environment.NewLine, report.Candidates.Select(candidate =>
+                        $"{candidate.Title}{(candidate.Year is null ? "" : $" ({candidate.Year})")}{Environment.NewLine}{candidate.ResultUri}"));
+                if (report.Failures.Count > 0)
+                    IdentificationResultsText.Text += Environment.NewLine + string.Join(Environment.NewLine,
+                        report.Failures.Select(failure => $"{failure.Provider}: {failure.Message}"));
+                return;
+            }
+            IdentificationResultsText.Text = "Audio CD identification is submitted automatically after the disc TOC is read. Select a candidate to review or edit it.";
+        }
+        catch (Exception ex)
+        {
+            IdentificationResultsText.Text = $"Identification failed: {ex.Message}";
         }
     }
 
