@@ -39,16 +39,16 @@ Candidates are not automatically collapsed into one answer. The application will
 
 ## Current implementation
 
-- Initial WPF desktop shell.
-- Platform-independent core library.
-- Configurable collection-source model and provider interface for Plex, Jellyfin, Subsonic, and filesystem sources.
-- Separate multi-provider disc-identification framework, with per-provider settings, candidate results, and isolated provider failures.
-- Windows optical-drive media detection and audio/data CD table-of-contents reading, with track numbers, start positions, durations, and data-track flags displayed in the scan view.
-- First-pass track-duration matcher for comparing a physical CD TOC with collection album tracks.
-- Unit tests for track-duration matching and source selection/configuration behavior.
+- WPF desktop shell with optical-drive detection, disc scanning, barcode entry, candidate selection, and confirmation UI.
+- Windows CD table-of-contents reading for audio/data tracks, including track numbers, start positions, durations, and data-track flags.
+- MusicBrainz Disc ID generation from the CD TOC and live release lookup through the MusicBrainz web service.
+- Disc identification coordinator that runs enabled providers independently and retains each candidate's provider provenance and isolated provider failures.
+- Discogs barcode lookup provider, with the token resolved through an injected credential resolver (the Windows Credential Manager integration and settings UI remain to be wired up).
+- Local JSON catalog persisted under the current user's LocalAppData folder. Each confirmation creates a separate physical-copy record; duplicate discs are intentionally preserved.
+- First-pass track-duration matcher for ranking candidate albums against digital-library tracks.
 - GitHub Actions workflow runs unit tests, builds the WPF app, and publishes a self-contained Windows x64 artifact.
 
-Actual identification-provider integrations, collection-provider integrations, settings UI/persistence, secure credential storage, persistent catalog storage, and DVD parsing remain to be implemented. CD TOC reading is now implemented, but album identification is not yet connected. The duration matcher is an initial candidate-ranking primitive, not yet a complete album-identification algorithm.
+Still to implement: Windows Credential Manager integration and provider settings UI; actual Plex, Jellyfin, Subsonic, and filesystem collection connectors; comparison UI across multiple enabled collections; DVD Video filesystem/IFO parsing and movie metadata providers; manual catalog entry/edit/delete; richer catalog browsing and duplicate-management UI. The Discogs provider has a usable integration point but needs a user-configured token resolver. DVD parsing and collection comparison are not yet implemented. The duration matcher remains a ranking primitive, not a complete album-identification algorithm.
 
 ## Build and test
 
