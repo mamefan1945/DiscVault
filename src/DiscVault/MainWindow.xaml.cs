@@ -153,8 +153,8 @@ public partial class MainWindow : Window
         _currentDiscId = null;
         _currentBarcode = null;
         _currentMediaType = "Audio CD";
-        CandidateComboBox.ItemsSource = null;
-        CandidateComboBox.SelectedIndex = -1;
+        CandidateListBox.ItemsSource = null;
+        CandidateListBox.SelectedIndex = -1;
         ConfirmCandidateButton.IsEnabled = false;
         IdentificationResultsText.Text = "Identification has not been attempted for this disc.";
         TrackDetailsText.Text = "Reading disc table of contents...";
@@ -175,7 +175,7 @@ public partial class MainWindow : Window
                 IdentifyButton.IsEnabled = true;
                 _currentBarcode = string.IsNullOrWhiteSpace(BarcodeTextBox.Text) ? null : BarcodeTextBox.Text.Trim();
                 CandidateListBox.ItemsSource = null;
-                CandidateComboBox.SelectedIndex = -1;
+                CandidateListBox.SelectedIndex = -1;
                 ConfirmCandidateButton.IsEnabled = false;
                 var ifoList = mountedDvd.IfoFiles.Count == 0
                     ? "(none found)"
@@ -199,8 +199,8 @@ public partial class MainWindow : Window
                     };
                     var dvdProviders = CreateDvdProviders(movieInput);
                     var movieReport = await new DiscIdentificationCoordinator(dvdProviders).IdentifyAsync(movieInput);
-                    CandidateComboBox.ItemsSource = movieReport.Candidates;
-                    CandidateComboBox.SelectedIndex = movieReport.Candidates.Count > 0 ? 0 : -1;
+                    CandidateListBox.ItemsSource = movieReport.Candidates;
+                    CandidateListBox.SelectedIndex = movieReport.Candidates.Count > 0 ? 0 : -1;
                     ConfirmCandidateButton.IsEnabled = movieReport.Candidates.Count > 0;
                     IdentificationResultsText.Text = movieReport.Candidates.Count == 0
                         ? "No local title or TMDB match was found. Enter a title and configure TMDB, or add it manually."
@@ -226,7 +226,7 @@ public partial class MainWindow : Window
             var discId = MusicBrainzDiscId.Create(tracks);
             _currentDiscId = discId;
             _currentBarcode = string.IsNullOrWhiteSpace(BarcodeTextBox.Text) ? null : BarcodeTextBox.Text.Trim();
-            CandidateComboBox.ItemsSource = null;
+            CandidateListBox.ItemsSource = null;
             ConfirmCandidateButton.IsEnabled = false;
             TrackDetailsText.Text = string.Join(Environment.NewLine, lines)
                 + Environment.NewLine + Environment.NewLine + $"MusicBrainz Disc ID: {discId}";
@@ -246,8 +246,8 @@ public partial class MainWindow : Window
                 };
                 var configuredProviders = CreateAudioCdProviders(input);
                 var report = await new DiscIdentificationCoordinator(configuredProviders).IdentifyAsync(input);
-                CandidateComboBox.ItemsSource = report.Candidates;
-                CandidateComboBox.SelectedIndex = report.Candidates.Count > 0 ? 0 : -1;
+                CandidateListBox.ItemsSource = report.Candidates;
+                CandidateListBox.SelectedIndex = report.Candidates.Count > 0 ? 0 : -1;
                 ConfirmCandidateButton.IsEnabled = report.Candidates.Count > 0;
                 if (report.Candidates.Count == 0)
                     IdentificationResultsText.Text = "MusicBrainz returned no release matches. No catalog entry was created.";
@@ -262,7 +262,7 @@ public partial class MainWindow : Window
             }
             catch (Exception lookupError)
             {
-                CandidateComboBox.ItemsSource = null;
+                CandidateListBox.ItemsSource = null;
                 ConfirmCandidateButton.IsEnabled = false;
                 IdentificationResultsText.Text = $"MusicBrainz lookup failed: {lookupError.Message}";
                 ScanStatusText.Text = "The disc was read successfully, but online identification failed.";
@@ -279,7 +279,7 @@ public partial class MainWindow : Window
                 _currentDiscId = null;
                 _currentMediaType = dvd.HasVideoTs ? "DVD" : "Optical data disc";
                 _currentBarcode = string.IsNullOrWhiteSpace(BarcodeTextBox.Text) ? null : BarcodeTextBox.Text.Trim();
-                CandidateComboBox.ItemsSource = null;
+                CandidateListBox.ItemsSource = null;
                 ConfirmCandidateButton.IsEnabled = false;
                 TrackDetailsText.Text = $"DVD / optical data disc detected{Environment.NewLine}" +
                     $"Volume label: {dvd.VolumeLabel ?? "(not available)"}{Environment.NewLine}" +
@@ -305,8 +305,8 @@ public partial class MainWindow : Window
                         };
                         var dvdProviders = CreateDvdProviders(movieInput);
                         var movieReport = await new DiscIdentificationCoordinator(dvdProviders).IdentifyAsync(movieInput);
-                        CandidateComboBox.ItemsSource = movieReport.Candidates;
-                        CandidateComboBox.SelectedIndex = movieReport.Candidates.Count > 0 ? 0 : -1;
+                        CandidateListBox.ItemsSource = movieReport.Candidates;
+                        CandidateListBox.SelectedIndex = movieReport.Candidates.Count > 0 ? 0 : -1;
                         ConfirmCandidateButton.IsEnabled = movieReport.Candidates.Count > 0;
                         IdentificationResultsText.Text = movieReport.Candidates.Count == 0
                             ? "No local title or TMDB match was found. Enter a title and configure TMDB, or add it manually."
@@ -388,8 +388,8 @@ public partial class MainWindow : Window
                 };
                 var providers = CreateDvdProviders(input);
                 var report = await new DiscIdentificationCoordinator(providers).IdentifyAsync(input);
-                CandidateComboBox.ItemsSource = report.Candidates;
-                CandidateComboBox.SelectedIndex = report.Candidates.Count > 0 ? 0 : -1;
+                CandidateListBox.ItemsSource = report.Candidates;
+                CandidateListBox.SelectedIndex = report.Candidates.Count > 0 ? 0 : -1;
                 ConfirmCandidateButton.IsEnabled = report.Candidates.Count > 0;
                 IdentificationResultsText.Text = report.Candidates.Count == 0
                     ? "No local title or TMDB match was found. Enter a title and configure TMDB, or add it manually."
@@ -408,9 +408,9 @@ public partial class MainWindow : Window
         }
     }
 
-    private void CandidateComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    private void CandidateListBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (CandidateComboBox.SelectedItem is not DiscIdentificationCandidate candidate)
+        if (CandidateListBox.SelectedItem is not DiscIdentificationCandidate candidate)
         {
             ConfirmCandidateButton.IsEnabled = false;
             return;
@@ -589,25 +589,32 @@ public partial class MainWindow : Window
             ProviderId = "manual", ProviderName = "User entered", ExternalId = title,
             Title = title, Confidence = 100, Detail = "Title supplied and confirmed by the user"
         };
-        CandidateComboBox.ItemsSource = new[] { manualCandidate };
-        CandidateComboBox.SelectedIndex = 0;
+        CandidateListBox.ItemsSource = new[] { manualCandidate };
+        CandidateListBox.SelectedIndex = 0;
         IdentificationResultsText.Text = $"Manual title ready to add: {title}";
     }
 
     private async void ConfirmCandidateButton_Click(object sender, RoutedEventArgs e)
     {
-        if (CandidateComboBox.SelectedItem is not DiscIdentificationCandidate candidate)
-            return;
-        var editedTitle = EditTitleTextBox.Text.Trim();
+        if (CandidateListBox.SelectedItem is not DiscIdentificationCandidate candidate) return;
+        await SaveCandidateToCatalogAsync(candidate, automatic: false);
+    }
+
+    private async Task SaveCandidateToCatalogAsync(DiscIdentificationCandidate candidate, bool automatic)
+    {
+        var editedTitle = automatic ? candidate.Title : EditTitleTextBox.Text.Trim();
+        var artist = automatic ? candidate.ArtistOrDirector :
+            (string.IsNullOrWhiteSpace(EditArtistTextBox.Text) ? null : EditArtistTextBox.Text.Trim());
+        var yearText = automatic ? candidate.Year?.ToString() : EditYearTextBox.Text;
         if (string.IsNullOrWhiteSpace(editedTitle))
         {
             ScanStatusText.Text = "A title is required before saving.";
             return;
         }
         int? editedYear = null;
-        if (!string.IsNullOrWhiteSpace(EditYearTextBox.Text))
+        if (!string.IsNullOrWhiteSpace(yearText))
         {
-            if (!int.TryParse(EditYearTextBox.Text.Trim(), out var parsedYear) || parsedYear < 1888 || parsedYear > DateTime.Now.Year + 5)
+            if (!int.TryParse(yearText.Trim(), out var parsedYear) || parsedYear < 1888 || parsedYear > DateTime.Now.Year + 5)
             {
                 ScanStatusText.Text = "Enter a valid four-digit year, or leave the year blank.";
                 return;
@@ -619,7 +626,7 @@ public partial class MainWindow : Window
             await _catalogStore.AddAsync(new CatalogEntry
             {
                 Title = editedTitle,
-                ArtistOrDirector = string.IsNullOrWhiteSpace(EditArtistTextBox.Text) ? null : EditArtistTextBox.Text.Trim(),
+                ArtistOrDirector = artist,
                 Year = editedYear,
                 MediaType = _currentMediaType,
                 DiscId = _currentDiscId,
@@ -634,7 +641,9 @@ public partial class MainWindow : Window
                 }).ToArray()
             });
             await RefreshCatalogAsync();
-            ScanStatusText.Text = $"Added \"{candidate.Title}\" to your catalog as a physical copy.";
+            ScanStatusText.Text = automatic
+                ? $"Automatically identified and added \"{candidate.Title}\" to your catalog."
+                : $"Added \"{candidate.Title}\" to your catalog as a physical copy.";
         }
         catch (Exception ex)
         {
