@@ -201,8 +201,8 @@ public partial class MainWindow : Window
                     var movieReport = await new DiscIdentificationCoordinator(dvdProviders).IdentifyAsync(movieInput);
                     CandidateListBox.ItemsSource = movieReport.Candidates;
                     CandidateListBox.IsEnabled = movieReport.Candidates.Count > 0;
-                    CandidateListBox.SelectedIndex = movieReport.Candidates.Count > 0 ? 0 : -1;
-                    ConfirmCandidateButton.IsEnabled = movieReport.Candidates.Count > 0;
+                    CandidateListBox.SelectedIndex = movieReport.Candidates.Count == 1 ? 0 : -1;
+                    ConfirmCandidateButton.IsEnabled = movieReport.Candidates.Count == 1;
                     IdentificationResultsText.Text = movieReport.Candidates.Count == 0
                         ? "No local title or TMDB match was found. Enter a title and configure TMDB, or add it manually."
                         : string.Join(Environment.NewLine + Environment.NewLine, movieReport.Candidates.Select(candidate =>
@@ -251,8 +251,8 @@ public partial class MainWindow : Window
                 var report = await new DiscIdentificationCoordinator(configuredProviders).IdentifyAsync(input);
                 CandidateListBox.ItemsSource = report.Candidates;
                 CandidateListBox.IsEnabled = report.Candidates.Count > 0;
-                CandidateListBox.SelectedIndex = report.Candidates.Count > 0 ? 0 : -1;
-                ConfirmCandidateButton.IsEnabled = report.Candidates.Count > 0;
+                CandidateListBox.SelectedIndex = report.Candidates.Count == 1 ? 0 : -1;
+                ConfirmCandidateButton.IsEnabled = report.Candidates.Count == 1;
                 if (report.Candidates.Count == 0)
                     IdentificationResultsText.Text = "No matches were found. Check the connection, enter a title or barcode if available, then retry."; 
                 else if (report.Candidates.Count > 1)
@@ -314,8 +314,8 @@ public partial class MainWindow : Window
                         var movieReport = await new DiscIdentificationCoordinator(dvdProviders).IdentifyAsync(movieInput);
                         CandidateListBox.ItemsSource = movieReport.Candidates;
                         CandidateListBox.IsEnabled = movieReport.Candidates.Count > 0;
-                        CandidateListBox.SelectedIndex = movieReport.Candidates.Count > 0 ? 0 : -1;
-                        ConfirmCandidateButton.IsEnabled = movieReport.Candidates.Count > 0;
+                        CandidateListBox.SelectedIndex = movieReport.Candidates.Count == 1 ? 0 : -1;
+                        ConfirmCandidateButton.IsEnabled = movieReport.Candidates.Count == 1;
                         IdentificationResultsText.Text = movieReport.Candidates.Count == 0
                             ? "No local title or TMDB match was found. Enter a title and configure TMDB, or add it manually."
                             : string.Join(Environment.NewLine + Environment.NewLine, movieReport.Candidates.Select(candidate =>
@@ -400,8 +400,8 @@ public partial class MainWindow : Window
                 var report = await new DiscIdentificationCoordinator(providers).IdentifyAsync(input);
                 CandidateListBox.ItemsSource = report.Candidates;
                 CandidateListBox.IsEnabled = report.Candidates.Count > 0;
-                CandidateListBox.SelectedIndex = report.Candidates.Count > 0 ? 0 : -1;
-                ConfirmCandidateButton.IsEnabled = report.Candidates.Count > 0;
+                CandidateListBox.SelectedIndex = report.Candidates.Count == 1 ? 0 : -1;
+                ConfirmCandidateButton.IsEnabled = report.Candidates.Count == 1;
                 IdentificationResultsText.Text = report.Candidates.Count == 0
                     ? "No DVD match was found automatically. Enter the movie title or barcode, then retry the lookup."
                     : string.Join(Environment.NewLine + Environment.NewLine, report.Candidates.Select(candidate =>
