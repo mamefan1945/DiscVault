@@ -689,7 +689,7 @@ public partial class MainWindow : Window
         _refreshingCatalog = false;
         CatalogItemsText.Text = entries.Count == 0
             ? "Your catalog is empty. Scan a disc and confirm a match to add a physical copy."
-            : $"{entries.Count} saved physical item(s). Select one above to edit or delete it.";
+            : $"{entries.Count} saved physical item(s). Hover over or select a row to show its edit and delete actions.";
     }
 
     private void CatalogListBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -739,7 +739,6 @@ public partial class MainWindow : Window
     {
         var row = GetCatalogRow(sender);
         if (row is null) return;
-        var editor = FindVisualChild<Border>(row, "InlineEditor");
         row.DetailsVisibility = Visibility.Collapsed;
     }
 
