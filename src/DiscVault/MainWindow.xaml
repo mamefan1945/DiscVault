@@ -69,6 +69,11 @@
                                Foreground="#0F172A" Margin="0,16,0,8"/>
                     <TextBlock x:Name="IdentificationResultsText" Text="No identification has been attempted."
                                FontSize="12" Foreground="#334155" TextWrapping="Wrap"/>
+                    <ComboBox x:Name="CandidateComboBox" DisplayMemberPath="Title" Margin="0,10,0,8"
+                              IsEnabled="False" SelectionChanged="CandidateComboBox_SelectionChanged"/>
+                    <Button x:Name="ConfirmCandidateButton" Content="Confirm and add physical copy"
+                            IsEnabled="False" Padding="12,8" HorizontalAlignment="Left"
+                            Click="ConfirmCandidateButton_Click"/>
                 </StackPanel>
             </Border>
             <Border Grid.Column="1" Background="White" CornerRadius="10" Padding="20" Margin="12,0,0,0">
@@ -76,20 +81,20 @@
                     <TextBlock Text="Collection overview" FontSize="19" FontWeight="SemiBold" Foreground="#0F172A"/>
                     <UniformGrid Columns="3" Margin="0,18,0,18">
                         <StackPanel>
-                            <TextBlock Text="0" FontSize="28" FontWeight="Bold" Foreground="#0F172A"/>
+                            <TextBlock x:Name="MusicCdCountText" Text="0" FontSize="28" FontWeight="Bold" Foreground="#0F172A"/>
                             <TextBlock Text="Music CDs" Foreground="#64748B"/>
                         </StackPanel>
                         <StackPanel>
-                            <TextBlock Text="0" FontSize="28" FontWeight="Bold" Foreground="#0F172A"/>
+                            <TextBlock x:Name="DvdCountText" Text="0" FontSize="28" FontWeight="Bold" Foreground="#0F172A"/>
                             <TextBlock Text="DVDs" Foreground="#64748B"/>
                         </StackPanel>
                         <StackPanel>
-                            <TextBlock Text="0" FontSize="28" FontWeight="Bold" Foreground="#0F172A"/>
+                            <TextBlock x:Name="DuplicateCountText" Text="0" FontSize="28" FontWeight="Bold" Foreground="#0F172A"/>
                             <TextBlock Text="Duplicates" Foreground="#64748B"/>
                         </StackPanel>
                     </UniformGrid>
                     <Border Background="#F8FAFC" CornerRadius="8" Padding="14">
-                        <TextBlock Text="Your catalog will appear here after the first disc is scanned." Foreground="#64748B" TextWrapping="Wrap"/>
+                        <TextBlock x:Name="CatalogItemsText" Text="Your catalog will appear here after you confirm a disc." Foreground="#64748B" TextWrapping="Wrap"/>
                     </Border>
                 </StackPanel>
             </Border>
