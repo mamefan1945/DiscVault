@@ -1,0 +1,20 @@
+# Build output
+**/bin/
+**/obj/
+.vs/
+TestResults/
+artifacts/
+
+# User-specific
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# IDE
+.idea/
+.vscode/
+
+# Local secrets/configuration
+appsettings.Local.json
+*.secrets.json
