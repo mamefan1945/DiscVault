@@ -42,7 +42,7 @@ public sealed class JsonCatalogStore
             await using var stream = new FileStream(_filePath, FileMode.Open, FileAccess.Read, FileShare.Read,
                 4096, FileOptions.Asynchronous | FileOptions.SequentialScan);
             return await JsonSerializer.DeserializeAsync<List<CatalogEntry>>(stream, JsonOptions, cancellationToken)
-                .ConfigureAwait(false) ?? Array.Empty<CatalogEntry>();
+                .ConfigureAwait(false) ?? new List<CatalogEntry>();
         }
         finally
         {
