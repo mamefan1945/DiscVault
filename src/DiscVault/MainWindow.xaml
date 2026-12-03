@@ -272,46 +272,14 @@
                                     </DataTemplate>
                                 </DataGrid.RowDetailsTemplate>
                             </DataGrid>
-                                                                            <TextBlock FontSize="10" Foreground="#64748B">
-                                                    <Run Text="{Binding ProviderName}"/>
-                                                    <Run Text="  •  Match score "/>
-                                                    <Run Text="{Binding Confidence}"/>
-                                                </TextBlock>
-                                                <TextBlock Text="{Binding Detail}" FontSize="10" Foreground="#64748B"
-                                                           TextWrapping="Wrap"/>
-                                            </StackPanel>
-                                        </Border>
-                                    </DataTemplate>
-                                </ListBox.ItemTemplate>
-                            </ListBox>
-                            <Separator Margin="0,0,0,12" Background="#E8EDF4"/>
-                            <TextBlock Text="REVIEW BEFORE SAVING" FontSize="10" FontWeight="Bold" Foreground="#68778D" Margin="0,0,0,10"/>
-                            <Grid>
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="110"/></Grid.ColumnDefinitions>
-                                <StackPanel Grid.Column="0" Margin="0,0,10,0">
-                                    <TextBlock Text="Title" Style="{StaticResource FieldLabel}"/>
-                                    <TextBox x:Name="EditTitleTextBox" Margin="0,0,0,10"/>
-                                    <TextBlock Text="Artist / director" Style="{StaticResource FieldLabel}"/>
-                                    <TextBox x:Name="EditArtistTextBox" Margin="0,0,0,10"/>
-                                </StackPanel>
-                                <StackPanel Grid.Column="1">
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                <StackPanel Grid.Column="1">
                                     <TextBlock Text="Year" Style="{StaticResource FieldLabel}"/>
-                                    <TextBox x:Name="EditYearTextBox" Margin="0,0,0,10"/>
+                                    <TextBox x:Name="CatalogEditYearTextBox" IsEnabled="False"/>
                                 </StackPanel>
-                            </Grid>
-                            <WrapPanel>
-                                <Button x:Name="ConfirmCandidateButton" Content="Confirm and add physical copy"
-                                        IsEnabled="False" Background="#147D64" Foreground="White"
-                                        BorderBrush="#147D64" Click="ConfirmCandidateButton_Click"/>
-                                <Button x:Name="AddManualTitleButton" Content="Use entered title"
-                                        Click="AddManualTitleButton_Click"/>
-                            </WrapPanel>
-                        </StackPanel>
-                    </Border>
-                </StackPanel>
-            </Grid>
-        </ScrollViewer>
-        <Border Grid.Row="3" Background="#FFFFFF" BorderBrush="#E3E8F0" BorderThickness="0,1,0,0" Padding="24,9">
+                        <Border Grid.Row="3" Background="#FFFFFF" BorderBrush="#E3E8F0" BorderThickness="0,1,0,0" Padding="24,9">
             <DockPanel>
                 <TextBlock Text="DiscVault" FontWeight="SemiBold" Foreground="#68778D" FontSize="11"/>
                 <TextBlock DockPanel.Dock="Right" Text="Collection data stored locally on this PC"
