@@ -16,6 +16,7 @@ public sealed record CatalogEntry
     public string? MusicBrainzArtistId { get; init; }
     public IReadOnlyList<CatalogTrackMetadata> Tracks { get; init; } = Array.Empty<CatalogTrackMetadata>();
     public DateTimeOffset AddedAtUtc { get; init; } = DateTimeOffset.UtcNow;
+    public string DisplayLabel => $"{Title}{(string.IsNullOrWhiteSpace(ArtistOrDirector) ? "" : $" — {ArtistOrDirector}")}{(Year is null ? "" : $" ({Year})")}  ·  {MediaType}";
 }
 
 public sealed record CatalogTrackMetadata
@@ -59,6 +60,64 @@ public sealed class JsonCatalogStore
         {
             _gate.Release();
         }
+    }
+
+    public async Task UpdateAsync(CatalogEntry entry, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        if (entry.Id == Guid.Empty)
+            throw new ArgumentException("A catalog entry must have an ID.", nameof(entry));
+        if (string.IsNullOrWhiteSpace(entry.Title))
+            throw new ArgumentException("A catalog entry must have a title.", nameof(entry));
+
+        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            var entries = await ReadEntriesAsync(cancellationToken).ConfigureAwait(false);
+            var index = entries.FindIndex(existing => existing.Id == entry.Id);
+            if (index < 0)
+                throw new InvalidOperationException("The catalog entry no longer exists.");
+            entries[index] = entry;
+            await WriteEntriesAsync(entries, cancellationToken).ConfigureAwait(false);
+        }
+        finally { _gate.Release(); }
+    }
+
+    public async Task DeleteAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        if (id == Guid.Empty) throw new ArgumentException("A catalog entry ID is required.", nameof(id));
+        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            var entries = await ReadEntriesAsync(cancellationToken).ConfigureAwait(false);
+            if (entries.RemoveAll(entry => entry.Id == id) == 0)
+                throw new InvalidOperationException("The catalog entry no longer exists.");
+            await WriteEntriesAsync(entries, cancellationToken).ConfigureAwait(false);
+        }
+        finally { _gate.Release(); }
+    }
+
+    private async Task<List<CatalogEntry>> ReadEntriesAsync(CancellationToken cancellationToken)
+    {
+        if (!File.Exists(_filePath)) return new List<CatalogEntry>();
+        await using var stream = new FileStream(_filePath, FileMode.Open, FileAccess.Read, FileShare.Read,
+            4096, FileOptions.Asynchronous | FileOptions.SequentialScan);
+        return await JsonSerializer.DeserializeAsync<List<CatalogEntry>>(stream, JsonOptions, cancellationToken)
+            .ConfigureAwait(false) ?? new List<CatalogEntry>();
+    }
+
+    private async Task WriteEntriesAsync(List<CatalogEntry> entries, CancellationToken cancellationToken)
+    {
+        var directory = Path.GetDirectoryName(_filePath);
+        if (!string.IsNullOrEmpty(directory)) Directory.CreateDirectory(directory);
+        var temporaryPath = _filePath + ".tmp";
+        await using (var output = new FileStream(temporaryPath, FileMode.Create, FileAccess.Write, FileShare.None,
+            4096, FileOptions.Asynchronous | FileOptions.WriteThrough))
+        {
+            await JsonSerializer.SerializeAsync(output, entries, JsonOptions, cancellationToken).ConfigureAwait(false);
+            await output.FlushAsync(cancellationToken).ConfigureAwait(false);
+        }
+        File.Move(temporaryPath, _filePath, true);
     }
 
     public async Task AddAsync(CatalogEntry entry, CancellationToken cancellationToken = default)
