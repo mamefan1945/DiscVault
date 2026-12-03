@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace DiscVault.Core.Catalog;
 
@@ -16,6 +17,7 @@ public sealed record CatalogEntry
     public string? MusicBrainzArtistId { get; init; }
     public IReadOnlyList<CatalogTrackMetadata> Tracks { get; init; } = Array.Empty<CatalogTrackMetadata>();
     public DateTimeOffset AddedAtUtc { get; init; } = DateTimeOffset.UtcNow;
+    [JsonIgnore]
     public string DisplayLabel => $"{Title}{(string.IsNullOrWhiteSpace(ArtistOrDirector) ? "" : $" — {ArtistOrDirector}")}{(Year is null ? "" : $" ({Year})")}  ·  {MediaType}";
 }
 
