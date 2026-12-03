@@ -186,7 +186,7 @@ public partial class MainWindow : Window
                     $"IFO files: {mountedDvd.IfoFiles.Count} — {ifoList}{Environment.NewLine}" +
                     $"VOB files: {mountedDvd.VobFileCount}{Environment.NewLine}" +
                     $"Video data: {mountedDvd.TotalVideoBytes / (1024d * 1024d):N1} MiB";
-                IdentificationResultsText.Text = "DVD-Video detected. Enter the movie title for a TMDB lookup, or add it manually. Audio-CD track identification is not applicable.";
+                IdentificationResultsText.Text = "DVD-Video detected. Checking the disc label and available identifiers against movie databases.";
                 ScanStatusText.Text = "DVD filesystem read successfully; skipped CD TOC identification.";
 
                 {
@@ -195,11 +195,12 @@ public partial class MainWindow : Window
                         MediaType = DiscMediaType.DvdVideo,
                         Barcode = _currentBarcode,
                         VolumeLabel = mountedDvd.VolumeLabel,
-                        UserEnteredTitle = ManualTitleTextBox.Text.Trim()
+                        UserEnteredTitle = GetAutomaticDvdSearchTitle(mountedDvd.VolumeLabel, ManualTitleTextBox.Text)
                     };
                     var dvdProviders = CreateDvdProviders(movieInput);
                     var movieReport = await new DiscIdentificationCoordinator(dvdProviders).IdentifyAsync(movieInput);
                     CandidateListBox.ItemsSource = movieReport.Candidates;
+                    CandidateListBox.IsEnabled = movieReport.Candidates.Count > 0;
                     CandidateListBox.SelectedIndex = movieReport.Candidates.Count > 0 ? 0 : -1;
                     ConfirmCandidateButton.IsEnabled = movieReport.Candidates.Count > 0;
                     IdentificationResultsText.Text = movieReport.Candidates.Count == 0
@@ -247,10 +248,15 @@ public partial class MainWindow : Window
                 var configuredProviders = CreateAudioCdProviders(input);
                 var report = await new DiscIdentificationCoordinator(configuredProviders).IdentifyAsync(input);
                 CandidateListBox.ItemsSource = report.Candidates;
+                CandidateListBox.IsEnabled = report.Candidates.Count > 0;
                 CandidateListBox.SelectedIndex = report.Candidates.Count > 0 ? 0 : -1;
                 ConfirmCandidateButton.IsEnabled = report.Candidates.Count > 0;
                 if (report.Candidates.Count == 0)
-                    IdentificationResultsText.Text = "MusicBrainz returned no release matches. No catalog entry was created.";
+                    IdentificationResultsText.Text = "No matches were found. Check the connection, enter a title or barcode if available, then retry.";
+                else if (report.Candidates.Count > 1)
+                    IdentificationResultsText.Text = $"Found {report.Candidates.Count} possible matches from {configuredProviders.Count} lookup provider(s). Select the correct release in the MATCHES list below.";
+                else
+                    IdentificationResultsText.Text = "One possible match was found. Review the details below; a strong exact match is added automatically.";
                 else
                     IdentificationResultsText.Text = string.Join(Environment.NewLine + Environment.NewLine,
                         report.Candidates.Select(candidate =>
@@ -259,10 +265,13 @@ public partial class MainWindow : Window
                     IdentificationResultsText.Text += Environment.NewLine + Environment.NewLine +
                         string.Join(Environment.NewLine, report.Failures.Select(failure => $"{failure.Provider}: {failure.Message}"));
                 ScanStatusText.Text = $"Read {tracks.Count} track(s); found {report.Candidates.Count} candidate release(s) from {configuredProviders.Count} provider(s).";
+                if (report.Candidates.Count == 1 && report.Candidates[0].Confidence >= 90)
+                    await SaveCandidateToCatalogAsync(report.Candidates[0], automatic: true);
             }
             catch (Exception lookupError)
             {
                 CandidateListBox.ItemsSource = null;
+                CandidateListBox.IsEnabled = false;
                 ConfirmCandidateButton.IsEnabled = false;
                 IdentificationResultsText.Text = $"MusicBrainz lookup failed: {lookupError.Message}";
                 ScanStatusText.Text = "The disc was read successfully, but online identification failed.";
@@ -288,7 +297,7 @@ public partial class MainWindow : Window
                     $"VOB files: {dvd.VobFileCount}{Environment.NewLine}" +
                     $"Video data: {dvd.TotalVideoBytes / (1024d * 1024d):N1} MiB";
                 IdentificationResultsText.Text = dvd.HasVideoTs
-                    ? "DVD-Video disc recognized. Enter the movie title to search TMDB, or add it manually."
+                    ? "DVD-Video disc recognized. Checking the disc label and available identifiers against movie databases."
                     : "Optical data disc recognized. It does not contain a standard DVD-Video folder.";
                 ScanStatusText.Text = "CD TOC not available; mounted DVD/data-disc filesystem was read instead.";
 
@@ -301,11 +310,12 @@ public partial class MainWindow : Window
                             MediaType = DiscMediaType.DvdVideo,
                             Barcode = _currentBarcode,
                             VolumeLabel = dvd.VolumeLabel,
-                            UserEnteredTitle = ManualTitleTextBox.Text.Trim()
+                            UserEnteredTitle = GetAutomaticDvdSearchTitle(dvd.VolumeLabel, ManualTitleTextBox.Text)
                         };
                         var dvdProviders = CreateDvdProviders(movieInput);
                         var movieReport = await new DiscIdentificationCoordinator(dvdProviders).IdentifyAsync(movieInput);
                         CandidateListBox.ItemsSource = movieReport.Candidates;
+                        CandidateListBox.IsEnabled = movieReport.Candidates.Count > 0;
                         CandidateListBox.SelectedIndex = movieReport.Candidates.Count > 0 ? 0 : -1;
                         ConfirmCandidateButton.IsEnabled = movieReport.Candidates.Count > 0;
                         IdentificationResultsText.Text = movieReport.Candidates.Count == 0
@@ -392,7 +402,7 @@ public partial class MainWindow : Window
                 CandidateListBox.SelectedIndex = report.Candidates.Count > 0 ? 0 : -1;
                 ConfirmCandidateButton.IsEnabled = report.Candidates.Count > 0;
                 IdentificationResultsText.Text = report.Candidates.Count == 0
-                    ? "No local title or TMDB match was found. Enter a title and configure TMDB, or add it manually."
+                    ? "No DVD match was found automatically. Enter the movie title or barcode, then retry the lookup."
                     : string.Join(Environment.NewLine + Environment.NewLine, report.Candidates.Select(candidate =>
                         $"{candidate.Title}{(candidate.Year is null ? "" : $" ({candidate.Year})")}{Environment.NewLine}{candidate.Detail ?? candidate.ResultUri?.ToString() ?? candidate.ProviderName}"));
                 if (report.Failures.Count > 0)
@@ -494,6 +504,15 @@ public partial class MainWindow : Window
 
     private static Func<string, CancellationToken, Task<string?>> CredentialResolver
         => (reference, _) => Task.FromResult(WindowsCredentialStore.Read(reference));
+
+    private static string? GetAutomaticDvdSearchTitle(string? volumeLabel, string? userOverride)
+    {
+        if (!string.IsNullOrWhiteSpace(userOverride)) return userOverride.Trim();
+        if (string.IsNullOrWhiteSpace(volumeLabel)) return null;
+        var value = volumeLabel.Trim();
+        var generic = new[] { "DVD_VIDEO", "VIDEO_TS", "DVD", "DISC", "DISK", "MOVIE", "VOLUME" };
+        return generic.Contains(value, StringComparer.OrdinalIgnoreCase) ? null : value;
+    }
 
     private static List<(IDiscIdentificationProvider Provider, IdentificationProviderSettings Settings)> CreateAudioCdProviders(
         DiscIdentificationInput input)
