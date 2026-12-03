@@ -720,6 +720,8 @@ public partial class MainWindow : Window
         var row = GetCatalogRow(sender);
         if (row?.DataContext is not CatalogEntry entry) return;
         CatalogListBox.SelectedItem = entry;
+        row.DetailsVisibility = Visibility.Visible;
+        row.UpdateLayout();
         var editor = FindVisualChild<Border>(row, "InlineEditor");
         if (editor is null) return;
         var title = FindVisualChild<TextBox>(editor, "EditTitle");
@@ -729,7 +731,6 @@ public partial class MainWindow : Window
         title.Text = entry.Title;
         artist.Text = entry.ArtistOrDirector ?? "";
         year.Text = entry.Year?.ToString() ?? "";
-        row.DetailsVisibility = Visibility.Visible;
         title.Focus();
         title.SelectAll();
     }
