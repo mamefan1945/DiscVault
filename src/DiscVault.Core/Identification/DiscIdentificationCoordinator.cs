@@ -1,23 +1,23 @@
 namespace DiscVault.Core.Identification;
 
-/// <summary>Runs all configured identification providers independently.</summary>
-public sealed class DiscIdentificationCoordinator(IEnumerable<IDiscIdentificationProvider> providers)
+/// <summary>Runs every enabled identification provider independently and preserves provenance.</summary>
+public sealed class DiscIdentificationCoordinator(
+    IEnumerable<(IDiscIdentificationProvider Provider, IdentificationProviderSettings Settings)> providers)
 {
-    private readonly IReadOnlyList<IDiscIdentificationProvider> _providers = providers.ToArray();
+    private readonly IReadOnlyList<(IDiscIdentificationProvider Provider, IdentificationProviderSettings Settings)> _providers =
+        providers.Where(item => item.Settings.Enabled).ToArray();
 
     public async Task<DiscIdentificationReport> IdentifyAsync(
-        DiscIdentificationRequest request, CancellationToken cancellationToken = default)
+        DiscIdentificationInput input, CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(request);
-        var candidates = new List<DiscCandidate>();
-        var failures = new List<ProviderFailure>();
-
-        var tasks = _providers.Select(async provider =>
+        ArgumentNullException.ThrowIfNull(input);
+        var tasks = _providers.Select(async item =>
         {
             try
             {
-                var results = await provider.IdentifyAsync(request, cancellationToken).ConfigureAwait(false);
-                return (Provider: provider.Name, Results: results, Error: (string?)null);
+                var candidates = await item.Provider.IdentifyAsync(item.Settings, input, cancellationToken)
+                    .ConfigureAwait(false);
+                return (item.Settings.Name, Candidates: candidates, Error: (string?)null);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -25,18 +25,19 @@ public sealed class DiscIdentificationCoordinator(IEnumerable<IDiscIdentificatio
             }
             catch (Exception ex)
             {
-                return (Provider: provider.Name, Results: (IReadOnlyList<DiscCandidate>)Array.Empty<DiscCandidate>(),
+                return (item.Settings.Name, Candidates: (IReadOnlyList<DiscIdentificationCandidate>)Array.Empty<DiscIdentificationCandidate>(),
                     Error: ex.Message);
             }
         });
 
+        var candidates = new List<DiscIdentificationCandidate>();
+        var failures = new List<ProviderFailure>();
         foreach (var result in await Task.WhenAll(tasks).ConfigureAwait(false))
         {
-            candidates.AddRange(result.Results);
+            candidates.AddRange(result.Candidates);
             if (result.Error is not null)
-                failures.Add(new ProviderFailure(result.Provider, result.Error));
+                failures.Add(new ProviderFailure(result.Name, result.Error));
         }
-
         return new DiscIdentificationReport(candidates, failures);
     }
 }
