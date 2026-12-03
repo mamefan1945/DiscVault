@@ -25,8 +25,11 @@ public sealed class MusicBrainzProvider(HttpClient httpClient) : IDiscIdentifica
                 await Task.Delay(wait, cancellationToken).ConfigureAwait(false);
 
             var baseUri = settings.ServiceUri ?? new Uri("https://musicbrainz.org/");
+            var tocQuery = string.IsNullOrWhiteSpace(input.MusicBrainzToc)
+                ? ""
+                : $"&toc={Uri.EscapeDataString(input.MusicBrainzToc)}&cdstubs=no";
             var endpoint = new Uri(baseUri,
-                $"ws/2/discid/{Uri.EscapeDataString(input.DiscId)}?fmt=json&inc=artists+recordings");
+                $"ws/2/discid/{Uri.EscapeDataString(input.DiscId)}?fmt=json&inc=artists+recordings{tocQuery}");
             var response = await SendWithRetryAsync(httpClient, endpoint, baseUri, cancellationToken)
                 .ConfigureAwait(false);
 
@@ -64,7 +67,7 @@ public sealed class MusicBrainzProvider(HttpClient httpClient) : IDiscIdentifica
                     {
                         ProviderId = settings.Id, ProviderName = settings.Name, ExternalId = id,
                         Title = title, ArtistOrDirector = ReadArtist(release), MusicBrainzArtistId = ReadArtistId(release), Tracks = ReadTracks(release), Year = year,
-                        Confidence = 95, Detail = "Matched using CD table of contents / MusicBrainz Disc ID",
+                        Confidence = 95, Detail = "Matched using exact MusicBrainz Disc ID or fuzzy CD table-of-contents lookup",
                         ResultUri = new Uri($"https://musicbrainz.org/release/{id}")
                     });
                 }
