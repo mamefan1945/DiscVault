@@ -173,41 +173,46 @@ public partial class MainWindow : Window
                 IdentificationResultsText.Text = "DVD-Video detected. Enter the movie title for a TMDB lookup, or add it manually. Audio-CD track identification is not applicable.";
                 ScanStatusText.Text = "DVD filesystem read successfully; skipped CD TOC identification.";
 
-                if (!string.IsNullOrWhiteSpace(ManualTitleTextBox.Text) &&
-                    WindowsCredentialStore.Read(TmdbCredentialReference) is not null)
                 {
-                    try
+                    var movieInput = new DiscIdentificationInput
                     {
-                        var movieInput = new DiscIdentificationInput
-                        {
-                            MediaType = DiscMediaType.DvdVideo,
-                            Barcode = _currentBarcode,
-                            VolumeLabel = mountedDvd.VolumeLabel,
-                            UserEnteredTitle = ManualTitleTextBox.Text.Trim()
-                        };
+                        MediaType = DiscMediaType.DvdVideo,
+                        Barcode = _currentBarcode,
+                        VolumeLabel = mountedDvd.VolumeLabel,
+                        UserEnteredTitle = ManualTitleTextBox.Text.Trim()
+                    };
+                    var dvdProviders = new List<(IDiscIdentificationProvider Provider, IdentificationProviderSettings Settings)>();
+                    var localProvider = new LocalDiscMetadataProvider();
+                    dvdProviders.Add((localProvider, new IdentificationProviderSettings
+                    {
+                        Id = "local-disc-default", Type = IdentificationProviderType.LocalDiscMetadata,
+                        Name = "Local disc metadata", Enabled = true
+                    }));
+                    if (!string.IsNullOrWhiteSpace(movieInput.UserEnteredTitle) &&
+                        WindowsCredentialStore.Read(TmdbCredentialReference) is not null)
+                    {
                         var tmdb = new TmdbMovieProvider(IdentificationHttpClient,
                             (reference, _) => Task.FromResult(WindowsCredentialStore.Read(reference)));
-                        var tmdbSettings = new IdentificationProviderSettings
+                        dvdProviders.Add((tmdb, new IdentificationProviderSettings
                         {
                             Id = "tmdb-default", Type = IdentificationProviderType.Tmdb,
                             Name = "TMDB", Enabled = true, CredentialReference = TmdbCredentialReference
-                        };
-                        var movieReport = await new DiscIdentificationCoordinator([(tmdb, tmdbSettings)])
-                            .IdentifyAsync(movieInput);
-                        CandidateComboBox.ItemsSource = movieReport.Candidates;
-                        CandidateComboBox.SelectedIndex = movieReport.Candidates.Count > 0 ? 0 : -1;
-                        ConfirmCandidateButton.IsEnabled = movieReport.Candidates.Count > 0;
-                        IdentificationResultsText.Text = movieReport.Candidates.Count == 0
-                            ? "TMDB returned no movie matches. Use the entered title to add the disc manually."
-                            : string.Join(Environment.NewLine + Environment.NewLine, movieReport.Candidates.Select(candidate =>
-                                $"{candidate.Title}{(candidate.Year is null ? "" : $" ({candidate.Year})")}{Environment.NewLine}{candidate.ResultUri}"));
+                        }));
                     }
-                    catch (Exception lookupError)
-                    {
-                        IdentificationResultsText.Text = $"TMDB lookup failed: {lookupError.Message}. You can still add the entered title manually.";
-                    }
+                    var movieReport = await new DiscIdentificationCoordinator(dvdProviders).IdentifyAsync(movieInput);
+                    CandidateComboBox.ItemsSource = movieReport.Candidates;
+                    CandidateComboBox.SelectedIndex = movieReport.Candidates.Count > 0 ? 0 : -1;
+                    ConfirmCandidateButton.IsEnabled = movieReport.Candidates.Count > 0;
+                    IdentificationResultsText.Text = movieReport.Candidates.Count == 0
+                        ? "No local title or TMDB match was found. Enter a title and configure TMDB, or add it manually."
+                        : string.Join(Environment.NewLine + Environment.NewLine, movieReport.Candidates.Select(candidate =>
+                            $"{candidate.Title}{(candidate.Year is null ? "" : $" ({candidate.Year})")}{Environment.NewLine}{candidate.Detail ?? candidate.ResultUri?.ToString() ?? candidate.ProviderName}"));
+                    if (movieReport.Failures.Count > 0)
+                        IdentificationResultsText.Text += Environment.NewLine + string.Join(Environment.NewLine,
+                            movieReport.Failures.Select(failure => $"{failure.Provider}: {failure.Message}"));
                 }
                 return;
+            }                return;
             }
 
             var tracks = await Task.Run(() => WindowsOpticalDrive.ReadCdToc(selectedDrive.Name));
@@ -309,8 +314,7 @@ public partial class MainWindow : Window
                     : "Optical data disc recognized. It does not contain a standard DVD-Video folder.";
                 ScanStatusText.Text = "CD TOC not available; mounted DVD/data-disc filesystem was read instead.";
 
-                if (dvd.HasVideoTs && !string.IsNullOrWhiteSpace(ManualTitleTextBox.Text) &&
-                    WindowsCredentialStore.Read(TmdbCredentialReference) is not null)
+                if (dvd.HasVideoTs)
                 {
                     try
                     {
@@ -321,29 +325,44 @@ public partial class MainWindow : Window
                             VolumeLabel = dvd.VolumeLabel,
                             UserEnteredTitle = ManualTitleTextBox.Text.Trim()
                         };
-                        var tmdb = new TmdbMovieProvider(IdentificationHttpClient,
-                            (reference, _) => Task.FromResult(WindowsCredentialStore.Read(reference)));
-                        var tmdbSettings = new IdentificationProviderSettings
+                        var dvdProviders = new List<(IDiscIdentificationProvider Provider, IdentificationProviderSettings Settings)>();
+                        var localProvider = new LocalDiscMetadataProvider();
+                        dvdProviders.Add((localProvider, new IdentificationProviderSettings
                         {
-                            Id = "tmdb-default", Type = IdentificationProviderType.Tmdb,
-                            Name = "TMDB", Enabled = true, CredentialReference = TmdbCredentialReference
-                        };
-                        var movieReport = await new DiscIdentificationCoordinator([(tmdb, tmdbSettings)])
-                            .IdentifyAsync(movieInput);
+                            Id = "local-disc-default", Type = IdentificationProviderType.LocalDiscMetadata,
+                            Name = "Local disc metadata", Enabled = true
+                        }));
+                        if (!string.IsNullOrWhiteSpace(movieInput.UserEnteredTitle) &&
+                            WindowsCredentialStore.Read(TmdbCredentialReference) is not null)
+                        {
+                            var tmdb = new TmdbMovieProvider(IdentificationHttpClient,
+                                (reference, _) => Task.FromResult(WindowsCredentialStore.Read(reference)));
+                            dvdProviders.Add((tmdb, new IdentificationProviderSettings
+                            {
+                                Id = "tmdb-default", Type = IdentificationProviderType.Tmdb,
+                                Name = "TMDB", Enabled = true, CredentialReference = TmdbCredentialReference
+                            }));
+                        }
+                        var movieReport = await new DiscIdentificationCoordinator(dvdProviders).IdentifyAsync(movieInput);
                         CandidateComboBox.ItemsSource = movieReport.Candidates;
                         CandidateComboBox.SelectedIndex = movieReport.Candidates.Count > 0 ? 0 : -1;
                         ConfirmCandidateButton.IsEnabled = movieReport.Candidates.Count > 0;
                         IdentificationResultsText.Text = movieReport.Candidates.Count == 0
-                            ? "TMDB returned no movie matches. Use the entered title to add the disc manually."
+                            ? "No local title or TMDB match was found. Enter a title and configure TMDB, or add it manually."
                             : string.Join(Environment.NewLine + Environment.NewLine, movieReport.Candidates.Select(candidate =>
-                                $"{candidate.Title}{(candidate.Year is null ? "" : $" ({candidate.Year})")}{Environment.NewLine}{candidate.ResultUri}"));
+                                $"{candidate.Title}{(candidate.Year is null ? "" : $" ({candidate.Year})")}{Environment.NewLine}{candidate.Detail ?? candidate.ResultUri?.ToString() ?? candidate.ProviderName}"));
+                        if (movieReport.Failures.Count > 0)
+                            IdentificationResultsText.Text += Environment.NewLine + string.Join(Environment.NewLine,
+                                movieReport.Failures.Select(failure => $"{failure.Provider}: {failure.Message}"));
                     }
                     catch (Exception lookupError)
                     {
-                        IdentificationResultsText.Text = $"TMDB lookup failed: {lookupError.Message}. You can still add the entered title manually.";
+                        IdentificationResultsText.Text = $"DVD metadata lookup failed: {lookupError.Message}. You can still add the disc manually.";
                     }
                 }
             }
+            else
+            {            }
             else
             {
                 TrackDetailsText.Text = "No readable CD TOC or mounted DVD filesystem was found.";
@@ -401,43 +420,45 @@ public partial class MainWindow : Window
             if (_currentMediaType == "DVD")
             {
                 var title = ManualTitleTextBox.Text.Trim();
-                if (string.IsNullOrWhiteSpace(title))
-                {
-                    IdentificationResultsText.Text = "Enter the movie title first, then submit it for identification.";
-                    return;
-                }
-                if (WindowsCredentialStore.Read(TmdbCredentialReference) is null)
-                {
-                    IdentificationResultsText.Text = "Configure your TMDB API key in Settings before searching for DVD titles.";
-                    return;
-                }
                 var input = new DiscIdentificationInput
                 {
                     MediaType = DiscMediaType.DvdVideo,
                     Barcode = _currentBarcode,
                     VolumeLabel = _dvdVolumeLabel,
-                    UserEnteredTitle = title
+                    UserEnteredTitle = string.IsNullOrWhiteSpace(title) ? null : title
                 };
-                var provider = new TmdbMovieProvider(IdentificationHttpClient,
-                    (reference, _) => Task.FromResult(WindowsCredentialStore.Read(reference)));
-                var settings = new IdentificationProviderSettings
+                var providers = new List<(IDiscIdentificationProvider Provider, IdentificationProviderSettings Settings)>();
+                var localProvider = new LocalDiscMetadataProvider();
+                providers.Add((localProvider, new IdentificationProviderSettings
                 {
-                    Id = "tmdb-default", Type = IdentificationProviderType.Tmdb,
-                    Name = "TMDB", Enabled = true, CredentialReference = TmdbCredentialReference
-                };
-                var report = await new DiscIdentificationCoordinator([(provider, settings)]).IdentifyAsync(input);
+                    Id = "local-disc-default", Type = IdentificationProviderType.LocalDiscMetadata,
+                    Name = "Local disc metadata", Enabled = true
+                }));
+                if (!string.IsNullOrWhiteSpace(title) &&
+                    WindowsCredentialStore.Read(TmdbCredentialReference) is not null)
+                {
+                    var tmdb = new TmdbMovieProvider(IdentificationHttpClient,
+                        (reference, _) => Task.FromResult(WindowsCredentialStore.Read(reference)));
+                    providers.Add((tmdb, new IdentificationProviderSettings
+                    {
+                        Id = "tmdb-default", Type = IdentificationProviderType.Tmdb,
+                        Name = "TMDB", Enabled = true, CredentialReference = TmdbCredentialReference
+                    }));
+                }
+                var report = await new DiscIdentificationCoordinator(providers).IdentifyAsync(input);
                 CandidateComboBox.ItemsSource = report.Candidates;
                 CandidateComboBox.SelectedIndex = report.Candidates.Count > 0 ? 0 : -1;
+                ConfirmCandidateButton.IsEnabled = report.Candidates.Count > 0;
                 IdentificationResultsText.Text = report.Candidates.Count == 0
-                    ? "TMDB returned no matches. You can edit the title and use the entered title option."
+                    ? "No local title or TMDB match was found. Enter a title and configure TMDB, or add it manually."
                     : string.Join(Environment.NewLine + Environment.NewLine, report.Candidates.Select(candidate =>
-                        $"{candidate.Title}{(candidate.Year is null ? "" : $" ({candidate.Year})")}{Environment.NewLine}{candidate.ResultUri}"));
+                        $"{candidate.Title}{(candidate.Year is null ? "" : $" ({candidate.Year})")}{Environment.NewLine}{candidate.Detail ?? candidate.ResultUri?.ToString() ?? candidate.ProviderName}"));
                 if (report.Failures.Count > 0)
                     IdentificationResultsText.Text += Environment.NewLine + string.Join(Environment.NewLine,
                         report.Failures.Select(failure => $"{failure.Provider}: {failure.Message}"));
                 return;
             }
-            IdentificationResultsText.Text = "Audio CD identification is submitted automatically after the disc TOC is read. Select a candidate to review or edit it.";
+            IdentificationResultsText.Text = "Audio CD identification is submitted automatically after the disc TOC is read. Select a candidate to review or edit it.";            IdentificationResultsText.Text = "Audio CD identification is submitted automatically after the disc TOC is read. Select a candidate to review or edit it.";
         }
         catch (Exception ex)
         {
