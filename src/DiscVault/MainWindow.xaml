@@ -175,7 +175,7 @@
                                     <Viewbox Width="22" Height="22"><Path Data="M 3,3 H 21 V 21 H 3 Z" Fill="#263342"/></Viewbox>
                                 </Button>
                                 <Button x:Name="EjectButton" ToolTip="Eject disc" AutomationProperties.Name="Eject" IsEnabled="False" Click="EjectButton_Click" Style="{StaticResource ChromeTransportButton}">
-                                    <Viewbox Width="22" Height="22"><Path Data="M 2,15 L 11,4 L 20,15 Z M 3,18 H 19 V 21 H 3 Z" Fill="#263342" FillRule="EvenOdd"/></Viewbox>
+                                    <Viewbox Width="22" Height="22"><Path Data="M 2,15 L 11,4 L 20,15 Z M 3,18 H 19 V 21 H 3 Z" Fill="#263342"/></Viewbox>
                                 </Button>
                                 <Button x:Name="LoadTrayButton" ToolTip="Close disc tray" AutomationProperties.Name="Close tray" IsEnabled="False" Click="LoadTrayButton_Click" Style="{StaticResource ChromeTransportButton}">
                                     <Viewbox Width="22" Height="22"><Path Data="M 11,2 V 13 M 6,8 L 11,13 L 16,8 M 2,17 H 20 V 21 H 2 Z" Stroke="#263342" StrokeThickness="2.2" StrokeStartLineCap="Square" StrokeEndLineCap="Square" Fill="Transparent"/></Viewbox>
