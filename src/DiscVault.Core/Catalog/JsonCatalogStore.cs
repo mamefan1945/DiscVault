@@ -12,7 +12,18 @@ public sealed record CatalogEntry
     public string? DiscId { get; init; }
     public string? Barcode { get; init; }
     public string? IdentificationProvider { get; init; }
+    public string? MusicBrainzReleaseId { get; init; }
+    public string? MusicBrainzArtistId { get; init; }
+    public IReadOnlyList<CatalogTrackMetadata> Tracks { get; init; } = Array.Empty<CatalogTrackMetadata>();
     public DateTimeOffset AddedAtUtc { get; init; } = DateTimeOffset.UtcNow;
+}
+
+public sealed record CatalogTrackMetadata
+{
+    public int Position { get; init; }
+    public string? Title { get; init; }
+    public string? RecordingId { get; init; }
+    public string? ArtistId { get; init; }
 }
 
 /// <summary>
