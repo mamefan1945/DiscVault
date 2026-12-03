@@ -42,6 +42,34 @@ public static class MusicBrainzDiscId
             [..28];
     }
 
+
+    /// <summary>Builds the MusicBrainz fuzzy-lookup TOC: first track, last track,
+    /// lead-out frame offset, then each track's absolute frame offset.</summary>
+    public static string CreateToc(IReadOnlyList<CdTrack> tracks)
+    {
+        ArgumentNullException.ThrowIfNull(tracks);
+        if (tracks.Count is < 1 or > 99)
+            throw new ArgumentOutOfRangeException(nameof(tracks), "A CD must contain between 1 and 99 tracks.");
+
+        var ordered = tracks.OrderBy(track => track.Number).ToArray();
+        for (var i = 0; i < ordered.Length; i++)
+        {
+            if (ordered[i].Number != i + 1)
+                throw new ArgumentException("Track numbers must be contiguous and start at one.", nameof(tracks));
+        }
+
+        var offsets = ordered.Select(track => checked((int)Math.Round(
+            track.Start.TotalSeconds * FramesPerSecond, MidpointRounding.AwayFromZero))).ToArray();
+        var leadOut = checked((int)Math.Round(
+            (ordered[^1].Start + ordered[^1].Duration).TotalSeconds * FramesPerSecond,
+            MidpointRounding.AwayFromZero));
+        if (offsets[0] < LeadInFrames || leadOut <= offsets[^1])
+            throw new ArgumentException("The supplied track positions do not form a valid CD TOC.", nameof(tracks));
+
+        return string.Join(" ", new[] { "1", ordered.Length.ToString(), leadOut.ToString() }
+            .Concat(offsets.Select(offset => offset.ToString())));
+    }
+
     private static int ToLba(TimeSpan position)
         => checked((int)Math.Round(position.TotalSeconds * FramesPerSecond, MidpointRounding.AwayFromZero) - LeadInFrames);
 }
