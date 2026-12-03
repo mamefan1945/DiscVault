@@ -27,12 +27,6 @@ public partial class MainWindow : Window
         Loaded += async (_, _) =>
         {
             await RefreshCatalogAsync();
-            DiscogsCredentialStatusText.Text = WindowsCredentialStore.Read(DiscogsCredentialReference) is null
-                ? "Discogs is not configured; MusicBrainz will still work."
-                : "Discogs token is saved securely in Windows Credential Manager.";
-            TmdbCredentialStatusText.Text = WindowsCredentialStore.Read(TmdbCredentialReference) is null
-                ? "TMDB is not configured; DVD titles can still be entered manually."
-                : "TMDB API key is saved securely in Windows Credential Manager.";
         };
     }
 
@@ -279,32 +273,10 @@ public partial class MainWindow : Window
     private void CandidateComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
         => ConfirmCandidateButton.IsEnabled = CandidateComboBox.SelectedItem is DiscIdentificationCandidate;
 
-    private void SaveDiscogsTokenButton_Click(object sender, RoutedEventArgs e)
+    private void SettingsButton_Click(object sender, RoutedEventArgs e)
     {
-        try
-        {
-            WindowsCredentialStore.Save(DiscogsCredentialReference, DiscogsTokenPasswordBox.Password);
-            DiscogsTokenPasswordBox.Clear();
-            DiscogsCredentialStatusText.Text = "Discogs token saved securely in Windows Credential Manager.";
-        }
-        catch (Exception ex)
-        {
-            DiscogsCredentialStatusText.Text = $"Could not save Discogs token: {ex.Message}";
-        }
-    }
-
-    private void SaveTmdbApiKeyButton_Click(object sender, RoutedEventArgs e)
-    {
-        try
-        {
-            WindowsCredentialStore.Save(TmdbCredentialReference, TmdbApiKeyPasswordBox.Password);
-            TmdbApiKeyPasswordBox.Clear();
-            TmdbCredentialStatusText.Text = "TMDB API key saved securely in Windows Credential Manager.";
-        }
-        catch (Exception ex)
-        {
-            TmdbCredentialStatusText.Text = $"Could not save TMDB API key: {ex.Message}";
-        }
+        var settings = new SettingsWindow { Owner = this };
+        settings.ShowDialog();
     }
 
     private void AddManualTitleButton_Click(object sender, RoutedEventArgs e)
