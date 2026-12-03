@@ -207,6 +207,8 @@ public partial class MainWindow : Window
                         ? "No local title or TMDB match was found. Enter a title and configure TMDB, or add it manually."
                         : string.Join(Environment.NewLine + Environment.NewLine, movieReport.Candidates.Select(candidate =>
                             $"{candidate.Title}{(candidate.Year is null ? "" : $" ({candidate.Year})")}{Environment.NewLine}{candidate.Detail ?? candidate.ResultUri?.ToString() ?? candidate.ProviderName}"));
+                    if (movieReport.Candidates.Count == 1)
+                        await SaveCandidateToCatalogAsync(movieReport.Candidates[0], automatic: true);
                     if (movieReport.Failures.Count > 0)
                         IdentificationResultsText.Text += Environment.NewLine + string.Join(Environment.NewLine,
                             movieReport.Failures.Select(failure => $"{failure.Provider}: {failure.Message}"));
@@ -322,7 +324,9 @@ public partial class MainWindow : Window
                             ? "No local title or TMDB match was found. Enter a title and configure TMDB, or add it manually."
                             : string.Join(Environment.NewLine + Environment.NewLine, movieReport.Candidates.Select(candidate =>
                                 $"{candidate.Title}{(candidate.Year is null ? "" : $" ({candidate.Year})")}{Environment.NewLine}{candidate.Detail ?? candidate.ResultUri?.ToString() ?? candidate.ProviderName}"));
-                        if (movieReport.Failures.Count > 0)
+                        if (movieReport.Candidates.Count == 1)
+                        await SaveCandidateToCatalogAsync(movieReport.Candidates[0], automatic: true);
+                    if (movieReport.Failures.Count > 0)
                             IdentificationResultsText.Text += Environment.NewLine + string.Join(Environment.NewLine,
                                 movieReport.Failures.Select(failure => $"{failure.Provider}: {failure.Message}"));
                     }
@@ -399,6 +403,7 @@ public partial class MainWindow : Window
                 var providers = CreateDvdProviders(input);
                 var report = await new DiscIdentificationCoordinator(providers).IdentifyAsync(input);
                 CandidateListBox.ItemsSource = report.Candidates;
+                CandidateListBox.IsEnabled = report.Candidates.Count > 0;
                 CandidateListBox.SelectedIndex = report.Candidates.Count > 0 ? 0 : -1;
                 ConfirmCandidateButton.IsEnabled = report.Candidates.Count > 0;
                 IdentificationResultsText.Text = report.Candidates.Count == 0
