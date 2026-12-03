@@ -139,7 +139,7 @@
                           SelectionChanged="DriveComboBox_SelectionChanged" DisplayMemberPath="DisplayName"/>
                 <Button x:Name="RefreshDrivesButton" Grid.Column="2" Content="Refresh" Margin="10,0,0,0"
                         VerticalAlignment="Center" Click="RefreshDrivesButton_Click"/>
-                <TextBlock Grid.Column="3" Text="Insert a CD or DVD, then scan to read its contents."
+                <TextBlock Grid.Column="3" Text="Insert a CD or DVD. DiscVault reads and identifies it automatically."
                            VerticalAlignment="Center" HorizontalAlignment="Right" Foreground="#8492A6" FontSize="12"/>
             </Grid>
         </Border>
@@ -150,16 +150,23 @@
                     <Border Style="{StaticResource SectionCard}">
                         <StackPanel>
                             <TextBlock Text="Disc scan" Style="{StaticResource SectionTitle}"/>
-                            <TextBlock Text="Identify a physical disc and review its contents before adding it to your collection."
+                            <TextBlock Text="DiscVault reads and identifies a disc automatically when it is inserted. You only need to review uncertain matches."
                                        Foreground="#68778D" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,15"/>
-                            <TextBlock Text="BARCODE  (OPTIONAL)" Style="{StaticResource FieldLabel}"/>
-                            <TextBox x:Name="BarcodeTextBox" Margin="0,0,0,12" ToolTip="Barcode printed on the case or disc"/>
-                            <TextBlock Text="TITLE  (OPTIONAL)" Style="{StaticResource FieldLabel}"/>
-                            <TextBox x:Name="ManualTitleTextBox" Margin="0,0,0,14" ToolTip="Enter a title if automatic identification finds no match"/>
+                            <Expander Header="Manual lookup details (only if automatic identification fails)"
+                                      Foreground="#52647B" FontSize="12" Margin="0,0,0,12">
+                                <StackPanel Margin="0,10,0,0">
+                                    <TextBlock Text="BARCODE" Style="{StaticResource FieldLabel}"/>
+                                    <TextBox x:Name="BarcodeTextBox" Margin="0,0,0,10"
+                                             ToolTip="Barcode printed on the case or disc"/>
+                                    <TextBlock Text="TITLE OVERRIDE" Style="{StaticResource FieldLabel}"/>
+                                    <TextBox x:Name="ManualTitleTextBox" Margin="0,0,0,5"
+                                             ToolTip="Movie or album title to use when automatic matching fails"/>
+                                </StackPanel>
+                            </Expander>
                             <WrapPanel>
-                                <Button x:Name="ScanButton" Content="Scan disc" IsEnabled="False" Background="#2563EB"
+                                <Button x:Name="ScanButton" Content="Retry disc read" IsEnabled="False" Background="#2563EB"
                                         Foreground="White" BorderBrush="#2563EB" Click="ScanButton_Click"/>
-                                <Button x:Name="IdentifyButton" Content="Submit for identification" IsEnabled="False"
+                                <Button x:Name="IdentifyButton" Content="Retry lookup" IsEnabled="False"
                                         Click="IdentifyButton_Click"/>
                             </WrapPanel>
                             <Separator Margin="0,5,0,12" Background="#E8EDF4"/>
