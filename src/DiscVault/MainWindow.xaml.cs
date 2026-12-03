@@ -411,7 +411,8 @@ public partial class MainWindow : Window
                         report.Failures.Select(failure => $"{failure.Provider}: {failure.Message}"));
                 return;
             }
-            IdentificationResultsText.Text = "Audio CD identification is submitted automatically after the disc TOC is read. Select a candidate to review or edit it.";
+            ScanButton_Click(sender, e);
+            return;
         }
         catch (Exception ex)
         {
