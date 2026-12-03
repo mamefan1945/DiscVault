@@ -512,7 +512,7 @@ public partial class MainWindow : Window
         }
     }
 
-    [System.Runtime.InteropServices.DllImport("winmm.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    [System.Runtime.InteropServices.DllImport("winmm.dll", EntryPoint = "mciSendStringW", ExactSpelling = true, CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
     private static extern int MciSendString(string command, System.Text.StringBuilder? returnValue, int returnLength, IntPtr callback);
 
     private void SettingsButton_Click(object sender, RoutedEventArgs e)
