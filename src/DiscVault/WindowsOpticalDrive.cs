@@ -45,7 +45,7 @@ internal static class WindowsOpticalDrive
 
     public static DvdDiscMetadata? ReadDvdMetadata(string driveName)
     {
-        var root = driveName.EndsWith('\\\\') ? driveName : driveName + "\\\\";
+        var root = driveName.EndsWith('\\') ? driveName : driveName + "\\";
         try
         {
             if (!Directory.Exists(root))
