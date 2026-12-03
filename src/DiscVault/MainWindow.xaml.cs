@@ -263,7 +263,7 @@ public partial class MainWindow : Window
                     IdentificationResultsText.Text += Environment.NewLine + Environment.NewLine +
                         string.Join(Environment.NewLine, report.Failures.Select(failure => $"{failure.Provider}: {failure.Message}"));
                 ScanStatusText.Text = $"Read {tracks.Count} track(s); found {report.Candidates.Count} candidate release(s) from {configuredProviders.Count} provider(s).";
-                if (report.Candidates.Count == 1 && report.Candidates[0].Confidence >= 90)
+                if (report.Candidates.Count == 1)
                     await SaveCandidateToCatalogAsync(report.Candidates[0], automatic: true);
             }
             catch (Exception lookupError)
