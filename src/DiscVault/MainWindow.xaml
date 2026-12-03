@@ -226,10 +226,18 @@
                                     <DataGridTemplateColumn Header="" Width="82" CanUserSort="False" CanUserReorder="False">
                                         <DataGridTemplateColumn.CellTemplate>
                                             <DataTemplate>
-                                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                                <StackPanel x:Name="ActionPanel" Orientation="Horizontal" HorizontalAlignment="Center" Visibility="Collapsed">
                                                     <Button Content="✎" ToolTip="Edit this item" Width="30" Height="26" Padding="1" Margin="1,0" Click="CatalogInlineEditButton_Click"/>
                                                     <Button Content="×" ToolTip="Delete this item" Width="30" Height="26" Padding="1" Margin="1,0" Foreground="#B42318" Click="CatalogInlineDeleteButton_Click"/>
                                                 </StackPanel>
+                                                <DataTemplate.Triggers>
+                                                    <DataTrigger Binding="{Binding RelativeSource={RelativeSource AncestorType=DataGridRow}, Path=IsMouseOver}" Value="True">
+                                                        <Setter TargetName="ActionPanel" Property="Visibility" Value="Visible"/>
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding RelativeSource={RelativeSource AncestorType=DataGridRow}, Path=IsSelected}" Value="True">
+                                                        <Setter TargetName="ActionPanel" Property="Visibility" Value="Visible"/>
+                                                    </DataTrigger>
+                                                </DataTemplate.Triggers>
                                             </DataTemplate>
                                         </DataGridTemplateColumn.CellTemplate>
                                     </DataGridTemplateColumn>
