@@ -6,6 +6,9 @@ public enum IdentificationProviderType
     MusicBrainz,
     Discogs,
     BarcodeLookup,
+    GnuDb,
+    AcoustId,
+    Omdb,
     Tmdb,
     TheMovieDatabase,
     LocalDiscMetadata
