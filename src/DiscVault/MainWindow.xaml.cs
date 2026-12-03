@@ -13,6 +13,7 @@ public partial class MainWindow : Window
 {
     private static readonly HttpClient IdentificationHttpClient = new();
     private const string DiscogsCredentialReference = "DiscVault:Discogs:PersonalAccessToken";
+    private const string TmdbCredentialReference = "DiscVault:TMDB:ApiKey";
     private readonly JsonCatalogStore _catalogStore = new();
     private string? _currentDiscId;
     private string? _currentBarcode;
@@ -29,6 +30,9 @@ public partial class MainWindow : Window
             DiscogsCredentialStatusText.Text = WindowsCredentialStore.Read(DiscogsCredentialReference) is null
                 ? "Discogs is not configured; MusicBrainz will still work."
                 : "Discogs token is saved securely in Windows Credential Manager.";
+            TmdbCredentialStatusText.Text = WindowsCredentialStore.Read(TmdbCredentialReference) is null
+                ? "TMDB is not configured; DVD titles can still be entered manually."
+                : "TMDB API key is saved securely in Windows Credential Manager.";
         };
     }
 
@@ -181,9 +185,44 @@ public partial class MainWindow : Window
                     $"VOB files: {dvd.VobFileCount}{Environment.NewLine}" +
                     $"Video data: {dvd.TotalVideoBytes / (1024d * 1024d):N1} MiB";
                 IdentificationResultsText.Text = dvd.HasVideoTs
-                    ? "DVD-Video disc recognized. Movie title identification is the next DVD integration step."
+                    ? "DVD-Video disc recognized. Enter the movie title to search TMDB, or add it manually."
                     : "Optical data disc recognized. It does not contain a standard DVD-Video folder.";
                 ScanStatusText.Text = "CD TOC not available; mounted DVD/data-disc filesystem was read instead.";
+
+                if (dvd.HasVideoTs && !string.IsNullOrWhiteSpace(ManualTitleTextBox.Text) &&
+                    WindowsCredentialStore.Read(TmdbCredentialReference) is not null)
+                {
+                    try
+                    {
+                        var movieInput = new DiscIdentificationInput
+                        {
+                            MediaType = DiscMediaType.DvdVideo,
+                            Barcode = _currentBarcode,
+                            VolumeLabel = dvd.VolumeLabel,
+                            UserEnteredTitle = ManualTitleTextBox.Text.Trim()
+                        };
+                        var tmdb = new TmdbMovieProvider(IdentificationHttpClient,
+                            (reference, _) => Task.FromResult(WindowsCredentialStore.Read(reference)));
+                        var tmdbSettings = new IdentificationProviderSettings
+                        {
+                            Id = "tmdb-default", Type = IdentificationProviderType.Tmdb,
+                            Name = "TMDB", Enabled = true, CredentialReference = TmdbCredentialReference
+                        };
+                        var movieReport = await new DiscIdentificationCoordinator([(tmdb, tmdbSettings)])
+                            .IdentifyAsync(movieInput);
+                        CandidateComboBox.ItemsSource = movieReport.Candidates;
+                        CandidateComboBox.SelectedIndex = movieReport.Candidates.Count > 0 ? 0 : -1;
+                        ConfirmCandidateButton.IsEnabled = movieReport.Candidates.Count > 0;
+                        IdentificationResultsText.Text = movieReport.Candidates.Count == 0
+                            ? "TMDB returned no movie matches. Use the entered title to add the disc manually."
+                            : string.Join(Environment.NewLine + Environment.NewLine, movieReport.Candidates.Select(candidate =>
+                                $"{candidate.Title}{(candidate.Year is null ? "" : $" ({candidate.Year})")}{Environment.NewLine}{candidate.ResultUri}"));
+                    }
+                    catch (Exception lookupError)
+                    {
+                        IdentificationResultsText.Text = $"TMDB lookup failed: {lookupError.Message}. You can still add the entered title manually.";
+                    }
+                }
             }
             else
             {
@@ -212,6 +251,20 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             DiscogsCredentialStatusText.Text = $"Could not save Discogs token: {ex.Message}";
+        }
+    }
+
+    private void SaveTmdbApiKeyButton_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            WindowsCredentialStore.Save(TmdbCredentialReference, TmdbApiKeyPasswordBox.Password);
+            TmdbApiKeyPasswordBox.Clear();
+            TmdbCredentialStatusText.Text = "TMDB API key saved securely in Windows Credential Manager.";
+        }
+        catch (Exception ex)
+        {
+            TmdbCredentialStatusText.Text = $"Could not save TMDB API key: {ex.Message}";
         }
     }
 
