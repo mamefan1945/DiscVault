@@ -29,38 +29,64 @@ public sealed class MusicBrainzProvider(HttpClient httpClient) : IDiscIdentifica
                 $"ws/2/discid/{Uri.EscapeDataString(input.DiscId)}?fmt=json&inc=artists+recordings");
             using var message = new HttpRequestMessage(HttpMethod.Get, endpoint);
             message.Headers.UserAgent.ParseAdd("DiscVault/0.1.0 (https://github.com/mamefan1945/DiscVault)");
-            using var response = await httpClient.SendAsync(message, cancellationToken).ConfigureAwait(false);
-            _lastRequestUtc = DateTimeOffset.UtcNow;
-
-            if (response.StatusCode == HttpStatusCode.NotFound)
-                return Array.Empty<DiscIdentificationCandidate>();
-            response.EnsureSuccessStatusCode();
-
-            await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
-            using var document = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken).ConfigureAwait(false);
-            if (!document.RootElement.TryGetProperty("releases", out var releases) ||
-                releases.ValueKind != JsonValueKind.Array)
-                return Array.Empty<DiscIdentificationCandidate>();
-
-            var results = new List<DiscIdentificationCandidate>();
-            foreach (var release in releases.EnumerateArray())
+            HttpResponseMessage response;
+            try
             {
-                var id = GetString(release, "id");
-                var title = GetString(release, "title");
-                if (string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(title))
-                    continue;
-                var date = GetString(release, "date");
-                int? year = date is { Length: >= 4 } && int.TryParse(date[..4], out var parsedYear)
-                    ? parsedYear : null;
-                results.Add(new DiscIdentificationCandidate
-                {
-                    ProviderId = settings.Id, ProviderName = settings.Name, ExternalId = id,
-                    Title = title, ArtistOrDirector = ReadArtist(release), MusicBrainzArtistId = ReadArtistId(release), Tracks = ReadTracks(release), Year = year,
-                    Confidence = 95, Detail = "Matched using CD table of contents / MusicBrainz Disc ID",
-                    ResultUri = new Uri($"https://musicbrainz.org/release/{id}")
-                });
+                response = await httpClient.SendAsync(message, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
+                    .ConfigureAwait(false);
             }
-            return results;
+            catch (HttpRequestException ex)
+            {
+                var detail = ex.InnerException?.Message;
+                throw new HttpRequestException(
+                    $"Could not reach MusicBrainz at {baseUri.Host}. Check internet access, DNS, firewall/proxy, and TLS settings." +
+                    (string.IsNullOrWhiteSpace(detail) ? "" : $" Network detail: {detail}"), ex);
+            }
+            catch (TaskCanceledException ex) when (!cancellationToken.IsCancellationRequested)
+            {
+                throw new TimeoutException($"MusicBrainz did not respond within the request timeout ({httpClient.Timeout}).", ex);
+            }
+
+            using (response)
+            {
+                _lastRequestUtc = DateTimeOffset.UtcNow;
+                if (response.StatusCode == HttpStatusCode.NotFound)
+                    return Array.Empty<DiscIdentificationCandidate>();
+                if ((int)response.StatusCode == 429 || response.StatusCode == HttpStatusCode.ServiceUnavailable)
+                {
+                    var retry = response.Headers.RetryAfter?.Delta ?? TimeSpan.FromSeconds(3);
+                    throw new HttpRequestException($"MusicBrainz is rate-limiting or temporarily unavailable (HTTP {(int)response.StatusCode}). Retry after {retry.TotalSeconds:0} seconds.");
+                }
+                if (!response.IsSuccessStatusCode)
+                    throw new HttpRequestException($"MusicBrainz returned HTTP {(int)response.StatusCode} ({response.ReasonPhrase}).");
+
+
+                await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+                using var document = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken).ConfigureAwait(false);
+                if (!document.RootElement.TryGetProperty("releases", out var releases) ||
+                    releases.ValueKind != JsonValueKind.Array)
+                    return Array.Empty<DiscIdentificationCandidate>();
+
+                var results = new List<DiscIdentificationCandidate>();
+                foreach (var release in releases.EnumerateArray())
+                {
+                    var id = GetString(release, "id");
+                    var title = GetString(release, "title");
+                    if (string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(title))
+                        continue;
+                    var date = GetString(release, "date");
+                    int? year = date is { Length: >= 4 } && int.TryParse(date[..4], out var parsedYear)
+                        ? parsedYear : null;
+                    results.Add(new DiscIdentificationCandidate
+                    {
+                        ProviderId = settings.Id, ProviderName = settings.Name, ExternalId = id,
+                        Title = title, ArtistOrDirector = ReadArtist(release), MusicBrainzArtistId = ReadArtistId(release), Tracks = ReadTracks(release), Year = year,
+                        Confidence = 95, Detail = "Matched using CD table of contents / MusicBrainz Disc ID",
+                        ResultUri = new Uri($"https://musicbrainz.org/release/{id}")
+                    });
+                }
+                return results;
+            }
         }
         finally
         {
