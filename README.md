@@ -2,7 +2,7 @@
 
 A Windows desktop application for cataloging physical music CDs and movie DVDs, with optional Plex integration to identify discs already represented in a digital library.
 
-## Initial direction
+## Technology
 
 - **Platform:** Windows 10/11
 - **Language:** C#
@@ -21,16 +21,23 @@ A Windows desktop application for cataloging physical music CDs and movie DVDs, 
 5. Preserve user-confirmed catalog entries and support duplicate physical copies.
 6. Build and test on Windows using GitHub Actions.
 
-## Current status
+## Current implementation
 
-The initial commit establishes the WPF application shell and automated Windows build. Optical-drive reading, Plex matching, persistence, and DVD parsing will be added in independently testable increments.
+- Initial WPF desktop shell.
+- Platform-independent core library.
+- First-pass track-duration matcher for comparing a physical CD TOC with Plex album tracks.
+- Unit tests for exact matches, small duration offsets, track-count mismatches, out-of-tolerance tracks, and empty discs.
+- GitHub Actions workflow runs unit tests, builds the WPF app, and publishes a self-contained Windows x64 artifact.
 
-## Build
+Optical-drive reading, Plex API integration, persistent catalog storage, and DVD parsing remain to be implemented. The duration matcher is an initial candidate-ranking primitive, not yet a complete album-identification algorithm.
 
-Install the .NET 10 SDK, then run:
+## Build and test
+
+Install the .NET 10 SDK.
 
 ```powershell
-dotnet build src/DiscVault/DiscVault.csproj
+dotnet test tests/DiscVault.Core.Tests/DiscVault.Core.Tests.csproj --configuration Release
+dotnet build src/DiscVault/DiscVault.csproj --configuration Release
 ```
 
-The project currently targets Windows because it uses WPF.
+The WPF application targets Windows. The core matching library and its tests are platform-independent.
