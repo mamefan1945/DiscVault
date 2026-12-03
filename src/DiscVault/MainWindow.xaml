@@ -61,8 +61,10 @@
                     <TextBox x:Name="ManualTitleTextBox" Padding="8,6" Margin="0,0,0,12"
                              ToolTip="Enter a title if automatic identification finds no match"/>
                     <WrapPanel Margin="0,0,0,8">
-                        <Button x:Name="ScanButton" Content="Scan / identify" IsEnabled="False"
+                        <Button x:Name="ScanButton" Content="Scan disc" IsEnabled="False"
                                 Padding="14,10" Margin="0,0,6,6" Click="ScanButton_Click"/>
+                        <Button x:Name="IdentifyButton" Content="Submit for identification" IsEnabled="False"
+                                Padding="14,10" Margin="0,0,6,6" Click="IdentifyButton_Click"/>
                         <Button x:Name="PlayButton" Content="Play" IsEnabled="False"
                                 Padding="14,10" Margin="0,0,6,6" Click="PlayButton_Click"/>
                         <Button x:Name="PauseButton" Content="Pause" IsEnabled="False"
