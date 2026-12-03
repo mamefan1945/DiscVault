@@ -65,6 +65,14 @@
                     </StackPanel>
                     <TextBlock x:Name="DiscogsCredentialStatusText" Text="Discogs lookup is optional."
                                FontSize="11" Foreground="#64748B" Margin="0,0,0,10"/>
+                    <TextBlock Text="TMDB API key (optional, for DVD title lookup)" FontSize="12" Foreground="#64748B" Margin="0,0,0,4"/>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                        <PasswordBox x:Name="TmdbApiKeyPasswordBox" Padding="8,6" Width="250"/>
+                        <Button Content="Save key" Padding="10,6" Margin="8,0,0,0"
+                                Click="SaveTmdbApiKeyButton_Click"/>
+                    </StackPanel>
+                    <TextBlock x:Name="TmdbCredentialStatusText" Text="TMDB lookup is optional."
+                               FontSize="11" Foreground="#64748B" Margin="0,0,0,10"/>
                     <Button x:Name="ScanButton" Content="Scan inserted disc" IsEnabled="False"
                             Padding="14,10" HorizontalAlignment="Left" Click="ScanButton_Click"/>
                     <TextBlock x:Name="ScanStatusText" Text="Select a drive containing a disc."
