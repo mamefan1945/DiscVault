@@ -43,11 +43,12 @@ Candidates are not automatically collapsed into one answer. The application will
 - Platform-independent core library.
 - Configurable collection-source model and provider interface for Plex, Jellyfin, Subsonic, and filesystem sources.
 - Separate multi-provider disc-identification framework, with per-provider settings, candidate results, and isolated provider failures.
+- Windows optical-drive media detection and audio/data CD table-of-contents reading, with track numbers, start positions, durations, and data-track flags displayed in the scan view.
 - First-pass track-duration matcher for comparing a physical CD TOC with collection album tracks.
 - Unit tests for track-duration matching and source selection/configuration behavior.
 - GitHub Actions workflow runs unit tests, builds the WPF app, and publishes a self-contained Windows x64 artifact.
 
-Actual identification and collection-provider integrations, settings UI/persistence, secure credential storage, optical-drive reading, persistent catalog storage, and DVD parsing remain to be implemented. The duration matcher is an initial candidate-ranking primitive, not yet a complete album-identification algorithm.
+Actual identification-provider integrations, collection-provider integrations, settings UI/persistence, secure credential storage, persistent catalog storage, and DVD parsing remain to be implemented. CD TOC reading is now implemented, but album identification is not yet connected. The duration matcher is an initial candidate-ranking primitive, not yet a complete album-identification algorithm.
 
 ## Build and test
 
