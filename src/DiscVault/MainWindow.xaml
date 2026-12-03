@@ -37,7 +37,7 @@
                 <ComboBox x:Name="DriveComboBox" Grid.Column="1" Margin="12,0" Padding="8,6"
                           VerticalAlignment="Center" SelectionChanged="DriveComboBox_SelectionChanged"
                           DisplayMemberPath="DisplayName"/>
-                <Button Grid.Column="2" Content="Refresh drives" Padding="16,9"
+                <Button x:Name="RefreshDrivesButton" Grid.Column="2" Content="Refresh drives" Padding="16,9"
                         Click="RefreshDrivesButton_Click"/>
             </Grid>
         </Border>
