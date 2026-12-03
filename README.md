@@ -9,7 +9,8 @@ A Windows desktop application for cataloging physical music CDs and movie DVDs, 
 - **Framework:** .NET 10 / WPF
 - **Local catalog:** SQLite (planned)
 - **Collection sources:** Plex, Jellyfin, Subsonic-compatible servers, and local filesystem folders
-- **Music identification:** CD table of contents, MusicBrainz Disc ID, and collection-provider matching
+- **Identification sources:** MusicBrainz, Discogs, barcode lookup, movie metadata services, and locally read disc metadata
+- **Music identification:** CD table of contents, MusicBrainz Disc ID, barcode, and independent provider lookups
 - **Movie identification:** DVD filesystem and IFO metadata, with online metadata lookup
 
 ## Collection sources
@@ -20,6 +21,12 @@ Collection comparison is provider-based and configurable. Each configured source
 - **Filesystem:** configure one or more roots. The planned default is on-demand comparison; incremental indexing is an explicit option. Disc insertion must not trigger a mandatory full scan of a multi-terabyte library.
 - **Credentials:** settings store a credential reference, not a plaintext password or API token. Actual secure credential storage is still to be implemented.
 - **Partial availability:** a missing provider implementation or disabled source is skipped; one unavailable source should not prevent cataloging or comparison against other sources.
+
+## Identification providers
+
+Disc identification is separate from digital-collection comparison. Multiple identification providers can be enabled at the same time, and each has its own settings and credential reference. The identification service queries every enabled provider with an available implementation and retains each provider's candidate and evidence. A failed provider is reported without discarding results from other providers.
+
+Candidates are not automatically collapsed into one answer. The application will present corroborating results and disagreements so the user can confirm the correct release. This avoids treating a weak or ambiguous lookup as definitive. Audio CD and DVD inputs carry different evidence (for example, track durations and Disc ID for CDs; barcode, volume label, and DVD metadata for movies).
 
 ## Development principles
 
@@ -35,12 +42,12 @@ Collection comparison is provider-based and configurable. Each configured source
 - Initial WPF desktop shell.
 - Platform-independent core library.
 - Configurable collection-source model and provider interface for Plex, Jellyfin, Subsonic, and filesystem sources.
-- Matcher that invokes only enabled providers that have implementations registered.
+- Separate multi-provider disc-identification framework, with per-provider settings, candidate results, and isolated provider failures.
 - First-pass track-duration matcher for comparing a physical CD TOC with collection album tracks.
 - Unit tests for track-duration matching and source selection/configuration behavior.
 - GitHub Actions workflow runs unit tests, builds the WPF app, and publishes a self-contained Windows x64 artifact.
 
-Provider implementations, settings UI/persistence, optical-drive reading, persistent catalog storage, and DVD parsing remain to be implemented. The duration matcher is an initial candidate-ranking primitive, not yet a complete album-identification algorithm.
+Actual identification and collection-provider integrations, settings UI/persistence, secure credential storage, optical-drive reading, persistent catalog storage, and DVD parsing remain to be implemented. The duration matcher is an initial candidate-ranking primitive, not yet a complete album-identification algorithm.
 
 ## Build and test
 
