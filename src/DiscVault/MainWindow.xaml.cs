@@ -23,7 +23,13 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         RefreshDrives();
-        Loaded += async (_, _) =>\n        {\n            await RefreshCatalogAsync();\n            DiscogsCredentialStatusText.Text = WindowsCredentialStore.Read(DiscogsCredentialReference) is null\n                ? "Discogs is not configured; MusicBrainz will still work."\n                : "Discogs token is saved securely in Windows Credential Manager.";\n        };
+        Loaded += async (_, _) =>
+        {
+            await RefreshCatalogAsync();
+            DiscogsCredentialStatusText.Text = WindowsCredentialStore.Read(DiscogsCredentialReference) is null
+                ? "Discogs is not configured; MusicBrainz will still work."
+                : "Discogs token is saved securely in Windows Credential Manager.";
+        };
     }
 
     private void RefreshDrivesButton_Click(object sender, RoutedEventArgs e) => RefreshDrives();
