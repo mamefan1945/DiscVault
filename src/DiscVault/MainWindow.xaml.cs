@@ -168,9 +168,12 @@ public partial class MainWindow : Window
                 ScanStatusText.Text = "The disc was read successfully, but online identification failed.";
             }
         }
-        catch (Exception ex) when (ex is Win32Exception or IOException)
+        catch (Exception ex)
         {
-            var dvd = await Task.Run(() => WindowsOpticalDrive.ReadDvdMetadata(selectedDrive.Name));
+            WriteScanError(selectedDrive.Name, ex);
+            try
+            {
+                var dvd = await Task.Run(() => WindowsOpticalDrive.ReadDvdMetadata(selectedDrive.Name));
             if (dvd is not null)
             {
                 _currentDiscId = null;
@@ -229,13 +232,47 @@ public partial class MainWindow : Window
                 TrackDetailsText.Text = "No readable CD TOC or mounted DVD filesystem was found.";
                 ScanStatusText.Text = ex.Message;
             }
+            }
+            catch (Exception fallbackError)
+            {
+                WriteScanError(selectedDrive.Name, fallbackError);
+                TrackDetailsText.Text = "Disc scanning failed. Diagnostic details were saved to the DiscVault log.";
+                IdentificationResultsText.Text = fallbackError.Message;
+                ScanStatusText.Text = $"Scan failed: {fallbackError.Message}";
+            }
         }
         finally
         {
             RefreshDrivesButton.IsEnabled = true;
             var scanResultStatus = ScanStatusText.Text;
-            RefreshDrives();
-            ScanStatusText.Text = scanResultStatus;
+            try
+            {
+                RefreshDrives();
+                ScanStatusText.Text = scanResultStatus;
+            }
+            catch (Exception refreshError)
+            {
+                WriteScanError(selectedDrive.Name, refreshError);
+                ScanStatusText.Text = $"Scan finished, but drive refresh failed: {refreshError.Message}";
+            }
+        }
+    }
+
+    private static void WriteScanError(string driveName, Exception exception)
+    {
+        try
+        {
+            var logDirectory = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "DiscVault", "Logs");
+            Directory.CreateDirectory(logDirectory);
+            var logPath = Path.Combine(logDirectory, "scan-errors.log");
+            File.AppendAllText(logPath,
+                $"[{DateTimeOffset.Now:O}] Drive: {driveName}{Environment.NewLine}{exception}{Environment.NewLine}{new string('-', 72)}{Environment.NewLine}");
+        }
+        catch
+        {
+            // Diagnostics must never cause the application to fail.
         }
     }
 
