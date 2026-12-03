@@ -161,14 +161,14 @@
                                     <TextBlock Text="TITLE OVERRIDE" Style="{StaticResource FieldLabel}"/>
                                     <TextBox x:Name="ManualTitleTextBox" Margin="0,0,0,5"
                                              ToolTip="Movie or album title to use when automatic matching fails"/>
+                                    <WrapPanel Margin="0,8,0,0">
+                                        <Button x:Name="ScanButton" Content="Retry disc read" IsEnabled="False" Background="#2563EB"
+                                                Foreground="White" BorderBrush="#2563EB" Click="ScanButton_Click"/>
+                                        <Button x:Name="IdentifyButton" Content="Retry lookup" IsEnabled="False"
+                                                Click="IdentifyButton_Click"/>
+                                    </WrapPanel>
                                 </StackPanel>
                             </Expander>
-                            <WrapPanel>
-                                <Button x:Name="ScanButton" Content="Retry disc read" IsEnabled="False" Background="#2563EB"
-                                        Foreground="White" BorderBrush="#2563EB" Click="ScanButton_Click"/>
-                                <Button x:Name="IdentifyButton" Content="Retry lookup" IsEnabled="False"
-                                        Click="IdentifyButton_Click"/>
-                            </WrapPanel>
                             <Separator Margin="0,5,0,12" Background="#E8EDF4"/>
                             <TextBlock Text="DISC TRANSPORT" Style="{StaticResource FieldLabel}"/>
                             <WrapPanel>
