@@ -1,0 +1,40 @@
+name: Windows build
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Display SDK information
+        run: dotnet --info
+
+      - name: Build
+        run: dotnet build src/DiscVault/DiscVault.csproj --configuration Release
+
+      - name: Publish self-contained Windows x64 application
+        run: dotnet publish src/DiscVault/DiscVault.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true --output artifacts/DiscVault-win-x64
+
+      - name: Upload application artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: DiscVault-${{ github.run_number }}-${{ github.sha }}
+          path: artifacts/DiscVault-win-x64/
+          if-no-files-found: error
+          retention-days: 30
