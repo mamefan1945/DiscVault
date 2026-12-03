@@ -33,10 +33,11 @@ internal static class WindowsOpticalDrive
         if (handle.IsInvalid)
             throw new Win32Exception(Marshal.GetLastWin32Error(), $"Could not open optical drive {driveName}.");
 
-        // Explicitly request the TOC in MSF (minute/second/frame) format.
-        // The legacy IOCTL_CDROM_READ_TOC can return addresses in a format
-        // that must not be interpreted as MSF by CdTocParser.
-        var input = new byte[] { 0x10, 0x00 }; // Format=TOC, Msf=1, SessionTrack=0
+        // CDROM_READ_TOC_EX input is a four-byte CDROM_READ_TOC_EX structure:
+        // byte 0 contains Format in bits 0-3 and Msf in bit 7; byte 1 is
+        // SessionTrack; bytes 2-3 are reserved. Format=TOC (0), Msf=1.
+        // The MSF output addresses are parsed by CdTocParser.
+        var input = new byte[] { 0x80, 0x00, 0x00, 0x00 };
         var buffer = new byte[TocBufferSize];
         if (!DeviceIoControl(handle, IoctlCdromReadTocEx, input, input.Length,
             buffer, buffer.Length, out var bytesReturned, IntPtr.Zero))
