@@ -13,7 +13,7 @@ internal static class WindowsOpticalDrive
     private const uint FileShareWrite = 0x00000002;
     private const uint OpenExisting = 3;
     private const uint IoctlCdromCheckVerify = 0x00024800;
-    private const uint IoctlCdromReadToc = 0x00024000;
+    private const uint IoctlCdromReadTocEx = 0x00024054;
     private const int TocBufferSize = 804;
 
     public static bool HasMedia(string driveName)
@@ -33,12 +33,16 @@ internal static class WindowsOpticalDrive
         if (handle.IsInvalid)
             throw new Win32Exception(Marshal.GetLastWin32Error(), $"Could not open optical drive {driveName}.");
 
+        // Explicitly request the TOC in MSF (minute/second/frame) format.
+        // The legacy IOCTL_CDROM_READ_TOC can return addresses in a format
+        // that must not be interpreted as MSF by CdTocParser.
+        var input = new byte[] { 0x10, 0x00 }; // Format=TOC, Msf=1, SessionTrack=0
         var buffer = new byte[TocBufferSize];
-        if (!DeviceIoControl(handle, IoctlCdromReadToc, IntPtr.Zero, 0,
+        if (!DeviceIoControl(handle, IoctlCdromReadTocEx, input, input.Length,
             buffer, buffer.Length, out var bytesReturned, IntPtr.Zero))
         {
             throw new Win32Exception(Marshal.GetLastWin32Error(),
-                "Windows could not read a CD table of contents. The disc may be a DVD or a non-audio/data format.");
+                "Windows could not read a CD table of contents in MSF format. The disc may be a DVD or a non-audio/data format.");
         }
 
         return CdTocParser.Parse(buffer, checked((int)bytesReturned));
@@ -97,6 +101,12 @@ internal static class WindowsOpticalDrive
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool DeviceIoControl(SafeFileHandle device, uint controlCode,
         IntPtr inputBuffer, int inputBufferSize, [Out] byte[] outputBuffer, int outputBufferSize,
+        out uint bytesReturned, IntPtr overlapped);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool DeviceIoControl(SafeFileHandle device, uint controlCode,
+        [In] byte[] inputBuffer, int inputBufferSize, [Out] byte[] outputBuffer, int outputBufferSize,
         out uint bytesReturned, IntPtr overlapped);
 }
 
