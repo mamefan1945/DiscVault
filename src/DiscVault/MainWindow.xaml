@@ -35,6 +35,57 @@
             <Setter Property="Padding" Value="8,6"/>
             <Setter Property="BorderBrush" Value="#D8E0EB"/>
         </Style>
+        <Style x:Key="ChromeTransportButton" TargetType="Button">
+            <Setter Property="Width" Value="76"/>
+            <Setter Property="Height" Value="42"/>
+            <Setter Property="Margin" Value="0,2,9,8"/>
+            <Setter Property="Padding" Value="5,4"/>
+            <Setter Property="Foreground" Value="#263342"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="BorderBrush" Value="#7D8995"/>
+            <Setter Property="Background">
+                <Setter.Value>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                        <GradientStop Color="#FFFFFF" Offset="0"/>
+                        <GradientStop Color="#E9EDF0" Offset="0.22"/>
+                        <GradientStop Color="#AEB8C1" Offset="0.52"/>
+                        <GradientStop Color="#F8FAFB" Offset="0.78"/>
+                        <GradientStop Color="#C3CBD2" Offset="1"/>
+                    </LinearGradientBrush>
+                </Setter.Value>
+            </Setter>
+            <Setter Property="Effect">
+                <Setter.Value><DropShadowEffect Color="#536170" BlurRadius="5" ShadowDepth="2" Opacity="0.28"/></Setter.Value>
+            </Setter>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Chrome" CornerRadius="7" BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}" Background="{TemplateBinding Background}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
+                                              Margin="{TemplateBinding Padding}"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Chrome" Property="BorderBrush" Value="#526779"/>
+                                <Setter TargetName="Chrome" Property="Opacity" Value="0.94"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Chrome" Property="RenderTransform">
+                                    <Setter.Value><TranslateTransform Y="1.5"/></Setter.Value>
+                                </Setter>
+                                <Setter TargetName="Chrome" Property="Opacity" Value="0.82"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Chrome" Property="Opacity" Value="0.42"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
         <Style x:Key="SectionCard" TargetType="Border">
             <Setter Property="Background" Value="#FFFFFF"/>
             <Setter Property="BorderBrush" Value="#E3E8F0"/>
@@ -114,11 +165,11 @@
                             <Separator Margin="0,5,0,12" Background="#E8EDF4"/>
                             <TextBlock Text="DISC TRANSPORT" Style="{StaticResource FieldLabel}"/>
                             <WrapPanel>
-                                <Button x:Name="PlayButton" Content="Play" IsEnabled="False" Click="PlayButton_Click"/>
-                                <Button x:Name="PauseButton" Content="Pause" IsEnabled="False" Click="PauseButton_Click"/>
-                                <Button x:Name="StopButton" Content="Stop" IsEnabled="False" Click="StopButton_Click"/>
-                                <Button x:Name="EjectButton" Content="Eject" IsEnabled="False" Click="EjectButton_Click"/>
-                                <Button x:Name="LoadTrayButton" Content="Close tray" IsEnabled="False" Click="LoadTrayButton_Click"/>
+                                <Button x:Name="PlayButton" Content="Play" IsEnabled="False" Click="PlayButton_Click" Style="{StaticResource ChromeTransportButton}"/>
+                                <Button x:Name="PauseButton" Content="Pause" IsEnabled="False" Click="PauseButton_Click" Style="{StaticResource ChromeTransportButton}"/>
+                                <Button x:Name="StopButton" Content="Stop" IsEnabled="False" Click="StopButton_Click" Style="{StaticResource ChromeTransportButton}"/>
+                                <Button x:Name="EjectButton" Content="Eject" IsEnabled="False" Click="EjectButton_Click" Style="{StaticResource ChromeTransportButton}"/>
+                                <Button x:Name="LoadTrayButton" Content="Close tray" IsEnabled="False" Click="LoadTrayButton_Click" Style="{StaticResource ChromeTransportButton}"/>
                             </WrapPanel>
                             <TextBlock x:Name="ScanStatusText" Text="Select a drive containing a disc."
                                        FontSize="12" Foreground="#64748B" TextWrapping="Wrap" Margin="0,6,0,0"/>
