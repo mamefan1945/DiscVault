@@ -272,6 +272,9 @@
                                     </DataTemplate>
                                 </DataGrid.RowDetailsTemplate>
                             </DataGrid>
+                            <TextBlock x:Name="CatalogItemsText"
+                                       Text="Hover over or select an item to edit or delete it."
+                                       Foreground="#68778D" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0"/>
                         </StackPanel>
                     </Border>
                 </StackPanel>
