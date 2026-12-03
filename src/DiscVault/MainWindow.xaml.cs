@@ -3,6 +3,7 @@ using System.IO;
 using System.Net.Http;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using System.Windows.Threading;
 using DiscVault.Core.Catalog;
 using DiscVault.Core.Identification;
@@ -686,8 +687,6 @@ public partial class MainWindow : Window
         CatalogListBox.ItemsSource = orderedEntries;
         CatalogListBox.SelectedItem = orderedEntries.FirstOrDefault(entry => entry.Id == selectedId);
         _refreshingCatalog = false;
-        if (CatalogListBox.SelectedItem is null)
-            SetCatalogEditorEnabled(false);
         CatalogItemsText.Text = entries.Count == 0
             ? "Your catalog is empty. Scan a disc and confirm a match to add a physical copy."
             : $"{entries.Count} saved physical item(s). Select one above to edit or delete it.";
@@ -695,62 +694,92 @@ public partial class MainWindow : Window
 
     private void CatalogListBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_refreshingCatalog) return;
-        if (CatalogListBox.SelectedItem is not CatalogEntry entry)
+        // Inline actions appear on the hovered or selected catalog row.
+    }
+
+    private static T? FindVisualChild<T>(DependencyObject parent, string? tag = null) where T : FrameworkElement
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
         {
-            SetCatalogEditorEnabled(false);
-            return;
+            var child = VisualTreeHelper.GetChild(parent, i);
+            if (child is T match && (tag is null || string.Equals(match.Tag?.ToString(), tag, StringComparison.Ordinal)))
+                return match;
+            var nested = FindVisualChild<T>(child, tag);
+            if (nested is not null) return nested;
         }
-        CatalogEditTitleTextBox.Text = entry.Title;
-        CatalogEditArtistTextBox.Text = entry.ArtistOrDirector ?? "";
-        CatalogEditYearTextBox.Text = entry.Year?.ToString() ?? "";
-        SetCatalogEditorEnabled(true);
+        return null;
     }
 
-    private void SetCatalogEditorEnabled(bool enabled)
+    private ListBoxItem? GetCatalogRow(object sender)
+        => sender is DependencyObject element
+            ? ItemsControl.ContainerFromElement(CatalogListBox, element) as ListBoxItem
+            : null;
+
+    private void CatalogInlineEditButton_Click(object sender, RoutedEventArgs e)
     {
-        CatalogEditTitleTextBox.IsEnabled = enabled;
-        CatalogEditArtistTextBox.IsEnabled = enabled;
-        CatalogEditYearTextBox.IsEnabled = enabled;
-        SaveCatalogEditButton.IsEnabled = enabled;
-        DeleteCatalogItemButton.IsEnabled = enabled;
+        var row = GetCatalogRow(sender);
+        if (row?.DataContext is not CatalogEntry entry) return;
+        CatalogListBox.SelectedItem = entry;
+        var editor = FindVisualChild<Border>(row);
+        if (editor is null) return;
+        var title = FindVisualChild<TextBox>(editor, "EditTitle");
+        var artist = FindVisualChild<TextBox>(editor, "EditArtist");
+        var year = FindVisualChild<TextBox>(editor, "EditYear");
+        if (title is null || artist is null || year is null) return;
+        title.Text = entry.Title;
+        artist.Text = entry.ArtistOrDirector ?? "";
+        year.Text = entry.Year?.ToString() ?? "";
+        editor.Visibility = Visibility.Visible;
+        title.Focus();
+        title.SelectAll();
     }
 
-    private async void SaveCatalogEditButton_Click(object sender, RoutedEventArgs e)
+    private void CatalogInlineCancelButton_Click(object sender, RoutedEventArgs e)
     {
-        if (CatalogListBox.SelectedItem is not CatalogEntry entry) return;
-        var title = CatalogEditTitleTextBox.Text.Trim();
+        var row = GetCatalogRow(sender);
+        if (row is null) return;
+        var editor = FindVisualChild<Border>(row);
+        if (editor is not null) editor.Visibility = Visibility.Collapsed;
+    }
+
+    private async void CatalogInlineSaveButton_Click(object sender, RoutedEventArgs e)
+    {
+        var row = GetCatalogRow(sender);
+        if (row?.DataContext is not CatalogEntry entry) return;
+        var editor = FindVisualChild<Border>(row);
+        if (editor is null) return;
+        var titleBox = FindVisualChild<TextBox>(editor, "EditTitle");
+        var artistBox = FindVisualChild<TextBox>(editor, "EditArtist");
+        var yearBox = FindVisualChild<TextBox>(editor, "EditYear");
+        var title = titleBox?.Text.Trim() ?? "";
         if (string.IsNullOrWhiteSpace(title))
         {
             CatalogItemsText.Text = "A title is required.";
+            titleBox?.Focus();
             return;
         }
-
         int? year = null;
-        if (!string.IsNullOrWhiteSpace(CatalogEditYearTextBox.Text))
+        if (!string.IsNullOrWhiteSpace(yearBox?.Text))
         {
-            if (!int.TryParse(CatalogEditYearTextBox.Text.Trim(), out var parsedYear) ||
+            if (!int.TryParse(yearBox.Text.Trim(), out var parsedYear) ||
                 parsedYear < 1888 || parsedYear > DateTime.Now.Year + 5)
             {
-                CatalogItemsText.Text = "Enter a valid four-digit year, or leave it blank.";
+                CatalogItemsText.Text = "Enter a valid four-digit year, or leave the year blank.";
+                yearBox.Focus();
                 return;
             }
             year = parsedYear;
         }
-
         try
         {
             var updated = entry with
             {
                 Title = title,
-                ArtistOrDirector = string.IsNullOrWhiteSpace(CatalogEditArtistTextBox.Text)
-                    ? null : CatalogEditArtistTextBox.Text.Trim(),
+                ArtistOrDirector = string.IsNullOrWhiteSpace(artistBox?.Text) ? null : artistBox.Text.Trim(),
                 Year = year
             };
             await _catalogStore.UpdateAsync(updated);
             await RefreshCatalogAsync();
-            CatalogListBox.SelectedItem = ((IEnumerable<CatalogEntry>)CatalogListBox.ItemsSource!)
-                .FirstOrDefault(item => item.Id == updated.Id);
             CatalogItemsText.Text = $"Saved changes to \"{updated.Title}\".";
         }
         catch (Exception ex)
@@ -759,14 +788,14 @@ public partial class MainWindow : Window
         }
     }
 
-    private async void DeleteCatalogItemButton_Click(object sender, RoutedEventArgs e)
+    private async void CatalogInlineDeleteButton_Click(object sender, RoutedEventArgs e)
     {
-        if (CatalogListBox.SelectedItem is not CatalogEntry entry) return;
+        var row = GetCatalogRow(sender);
+        if (row?.DataContext is not CatalogEntry entry) return;
         var answer = MessageBox.Show(
             $"Delete \"{entry.Title}\" from your DiscVault catalog? This cannot be undone. The physical disc and files on your PC will not be affected.",
             "Delete catalog item", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
         if (answer != MessageBoxResult.Yes) return;
-
         try
         {
             await _catalogStore.DeleteAsync(entry.Id);
