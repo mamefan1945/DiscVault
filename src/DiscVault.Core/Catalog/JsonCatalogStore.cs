@@ -65,7 +65,7 @@ public sealed class JsonCatalogStore
                 await using var existing = new FileStream(_filePath, FileMode.Open, FileAccess.Read, FileShare.Read,
                     4096, FileOptions.Asynchronous | FileOptions.SequentialScan);
                 entries = await JsonSerializer.DeserializeAsync<List<CatalogEntry>>(existing, JsonOptions, cancellationToken)
-                    .ConfigureAwait(false) ?? [];
+                    .ConfigureAwait(false) ?? new List<CatalogEntry>();
             }
             entries.Add(entry);
             var directory = Path.GetDirectoryName(_filePath);
