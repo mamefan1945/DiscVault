@@ -55,6 +55,13 @@
                             Padding="14,10" HorizontalAlignment="Left" Click="ScanButton_Click"/>
                     <TextBlock x:Name="ScanStatusText" Text="Select a drive containing a disc."
                                FontSize="12" Foreground="#94A3B8" Margin="0,12,0,0" TextWrapping="Wrap"/>
+                    <TextBlock Text="Disc contents" FontSize="15" FontWeight="SemiBold"
+                               Foreground="#0F172A" Margin="0,20,0,8"/>
+                    <ScrollViewer MaxHeight="260" VerticalScrollBarVisibility="Auto">
+                        <TextBlock x:Name="TrackDetailsText" Text="No disc has been read yet."
+                                   FontFamily="Consolas" FontSize="12" Foreground="#334155"
+                                   TextWrapping="Wrap"/>
+                    </ScrollViewer>
                 </StackPanel>
             </Border>
             <Border Grid.Column="1" Background="White" CornerRadius="10" Padding="20" Margin="12,0,0,0">
