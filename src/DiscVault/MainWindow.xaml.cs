@@ -29,6 +29,7 @@ public partial class MainWindow : Window
     private IReadOnlyList<int> _currentTrackDurationsSeconds = Array.Empty<int>();
     private readonly DispatcherTimer _driveMonitor = new() { Interval = TimeSpan.FromSeconds(2) };
     private IReadOnlyList<OpticalDrive> _drives = Array.Empty<OpticalDrive>();
+    private bool _refreshingCatalog;
 
     public MainWindow()
     {
@@ -636,10 +637,104 @@ public partial class MainWindow : Window
         DvdCountText.Text = entries.Count(entry => entry.MediaType == "DVD").ToString();
         DuplicateCountText.Text = entries.Where(entry => !string.IsNullOrWhiteSpace(entry.DiscId))
             .GroupBy(entry => entry.DiscId).Sum(group => Math.Max(0, group.Count() - 1)).ToString();
+
+        _refreshingCatalog = true;
+        var selectedId = (CatalogListBox.SelectedItem as CatalogEntry)?.Id;
+        var orderedEntries = entries.OrderBy(entry => entry.Title, StringComparer.OrdinalIgnoreCase).ToArray();
+        CatalogListBox.ItemsSource = orderedEntries;
+        CatalogListBox.SelectedItem = orderedEntries.FirstOrDefault(entry => entry.Id == selectedId);
+        _refreshingCatalog = false;
+        if (CatalogListBox.SelectedItem is null)
+            SetCatalogEditorEnabled(false);
         CatalogItemsText.Text = entries.Count == 0
             ? "Your catalog is empty. Scan a disc and confirm a match to add a physical copy."
-            : string.Join(Environment.NewLine, entries.OrderByDescending(entry => entry.AddedAtUtc).Take(6)
-                .Select(entry => $"{entry.Title}{(entry.ArtistOrDirector is null ? "" : $" — {entry.ArtistOrDirector}")}"));
+            : $"{entries.Count} saved physical item(s). Select one above to edit or delete it.";
+    }
+
+    private void CatalogListBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_refreshingCatalog) return;
+        if (CatalogListBox.SelectedItem is not CatalogEntry entry)
+        {
+            SetCatalogEditorEnabled(false);
+            return;
+        }
+        CatalogEditTitleTextBox.Text = entry.Title;
+        CatalogEditArtistTextBox.Text = entry.ArtistOrDirector ?? "";
+        CatalogEditYearTextBox.Text = entry.Year?.ToString() ?? "";
+        SetCatalogEditorEnabled(true);
+    }
+
+    private void SetCatalogEditorEnabled(bool enabled)
+    {
+        CatalogEditTitleTextBox.IsEnabled = enabled;
+        CatalogEditArtistTextBox.IsEnabled = enabled;
+        CatalogEditYearTextBox.IsEnabled = enabled;
+        SaveCatalogEditButton.IsEnabled = enabled;
+        DeleteCatalogItemButton.IsEnabled = enabled;
+    }
+
+    private async void SaveCatalogEditButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (CatalogListBox.SelectedItem is not CatalogEntry entry) return;
+        var title = CatalogEditTitleTextBox.Text.Trim();
+        if (string.IsNullOrWhiteSpace(title))
+        {
+            CatalogItemsText.Text = "A title is required.";
+            return;
+        }
+
+        int? year = null;
+        if (!string.IsNullOrWhiteSpace(CatalogEditYearTextBox.Text))
+        {
+            if (!int.TryParse(CatalogEditYearTextBox.Text.Trim(), out var parsedYear) ||
+                parsedYear < 1888 || parsedYear > DateTime.Now.Year + 5)
+            {
+                CatalogItemsText.Text = "Enter a valid four-digit year, or leave it blank.";
+                return;
+            }
+            year = parsedYear;
+        }
+
+        try
+        {
+            var updated = entry with
+            {
+                Title = title,
+                ArtistOrDirector = string.IsNullOrWhiteSpace(CatalogEditArtistTextBox.Text)
+                    ? null : CatalogEditArtistTextBox.Text.Trim(),
+                Year = year
+            };
+            await _catalogStore.UpdateAsync(updated);
+            await RefreshCatalogAsync();
+            CatalogListBox.SelectedItem = ((IEnumerable<CatalogEntry>)CatalogListBox.ItemsSource!)
+                .FirstOrDefault(item => item.Id == updated.Id);
+            CatalogItemsText.Text = $"Saved changes to \"{updated.Title}\".";
+        }
+        catch (Exception ex)
+        {
+            CatalogItemsText.Text = $"Could not update item: {ex.Message}";
+        }
+    }
+
+    private async void DeleteCatalogItemButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (CatalogListBox.SelectedItem is not CatalogEntry entry) return;
+        var answer = MessageBox.Show(
+            $"Delete \"{entry.Title}\" from your DiscVault catalog? This cannot be undone. The physical disc and files on your PC will not be affected.",
+            "Delete catalog item", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
+        if (answer != MessageBoxResult.Yes) return;
+
+        try
+        {
+            await _catalogStore.DeleteAsync(entry.Id);
+            await RefreshCatalogAsync();
+            CatalogItemsText.Text = $"Deleted \"{entry.Title}\" from the catalog.";
+        }
+        catch (Exception ex)
+        {
+            CatalogItemsText.Text = $"Could not delete item: {ex.Message}";
+        }
     }
 
     private sealed record OpticalDrive(string Name, bool HasMedia)
