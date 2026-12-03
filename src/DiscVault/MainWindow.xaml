@@ -275,9 +275,72 @@
                             </StackPanel>
                         </Border>
                     </StackPanel>
-                <StackPanel Grid.Column="1">
+                <StackPanel Grid.Column="1" Margin="10,0,0,0">
+                    <Border Style="{StaticResource SectionCard}">
+                        <StackPanel>
+                            <TextBlock Text="Disc contents" Style="{StaticResource SectionTitle}"/>
+                            <Border Background="#F7F9FC" BorderBrush="#E7ECF3" BorderThickness="1" CornerRadius="8" Padding="13">
+                                <ScrollViewer MaxHeight="240" VerticalScrollBarVisibility="Auto">
+                                    <TextBox x:Name="TrackDetailsText" Text="No disc has been read yet."
+                                             FontFamily="Consolas" FontSize="12" Foreground="#33445D"
+                                             TextWrapping="Wrap" AcceptsReturn="True"
+                                             IsReadOnly="True" IsTabStop="True"
+                                             BorderThickness="0" Background="Transparent"
+                                             Padding="0" VerticalScrollBarVisibility="Disabled"
+                                             HorizontalScrollBarVisibility="Disabled"/>
+                                </ScrollViewer>
+                            </Border>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource SectionCard}">
+                        <StackPanel>
+                            <TextBlock Text="Identification results" Style="{StaticResource SectionTitle}"/>
+                            <TextBlock x:Name="IdentificationResultsText" Text="No identification has been attempted."
+                                       FontSize="12" Foreground="#52647B" TextWrapping="Wrap"/>
+                            <TextBlock Text="MATCHES — SELECT THE CORRECT RELEASE" FontSize="10" FontWeight="Bold"
+                                       Foreground="#68778D" Margin="0,12,0,6"/>
+                            <TextBlock Text="If more than one result appears, click the matching release below. The selected result fills in the review fields."
+                                       FontSize="11" Foreground="#52647B" TextWrapping="Wrap" Margin="0,0,0,7"/>
+                            <ListBox x:Name="CandidateListBox" MinHeight="90" MaxHeight="230"
+                                     IsEnabled="False" SelectionChanged="CandidateListBox_SelectionChanged"
+                                     BorderBrush="#CBD5E1" BorderThickness="1" Background="#FFFFFF"
+                                     ScrollViewer.VerticalScrollBarVisibility="Auto">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Padding="9,7" BorderBrush="#E8EDF4" BorderThickness="0,0,0,1">
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" Foreground="#1E293B"
+                                                           TextWrapping="Wrap"/>
+                                                <TextBlock FontSize="11" Foreground="#52647B" TextWrapping="Wrap">
+                                                    <Run Text="{Binding ArtistOrDirector}"/>
+                                                    <Run Text="  "/>
+                                                    <Run Text="{Binding Year}"/>
+                                                </TextBlock>
+                                                <TextBlock FontSize="10" Foreground="#64748B">
+                                                    <Run Text="{Binding ProviderName}"/>
+                                                    <Run Text="  •  Match score "/>
+                                                    <Run Text="{Binding Confidence}"/>
+                                                </TextBlock>
+                                                <TextBlock Text="{Binding Detail}" FontSize="10" Foreground="#64748B"
+                                                           TextWrapping="Wrap"/>
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                            <Separator Margin="0,0,0,12" Background="#E8EDF4"/>
+                            <TextBlock Text="REVIEW BEFORE SAVING" FontSize="10" FontWeight="Bold" Foreground="#68778D" Margin="0,0,0,10"/>
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="110"/></Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" Margin="0,0,10,0">
+                                    <TextBlock Text="Title" Style="{StaticResource FieldLabel}"/>
+                                    <TextBox x:Name="EditTitleTextBox" Margin="0,0,0,10"/>
+                                    <TextBlock Text="Artist / director" Style="{StaticResource FieldLabel}"/>
+                                    <TextBox x:Name="EditArtistTextBox" Margin="0,0,0,10"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="1">
                                     <TextBlock Text="Year" Style="{StaticResource FieldLabel}"/>
-                                    <TextBox x:Name="CatalogEditYearTextBox" IsEnabled="False"/>
+                                    <TextBox x:Name="EditYearTextBox" Margin="0,0,0,10"/>
                                 </StackPanel>
                         <Border Grid.Row="3" Background="#FFFFFF" BorderBrush="#E3E8F0" BorderThickness="0,1,0,0" Padding="24,9">
             <DockPanel>
