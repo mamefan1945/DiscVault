@@ -139,8 +139,29 @@ public partial class MainWindow : Window
         }
         catch (Exception ex) when (ex is Win32Exception or IOException)
         {
-            TrackDetailsText.Text = "No CD track list was returned.";
-            ScanStatusText.Text = ex.Message;
+            var dvd = await Task.Run(() => WindowsOpticalDrive.ReadDvdMetadata(selectedDrive.Name));
+            if (dvd is not null)
+            {
+                _currentDiscId = null;
+                _currentBarcode = string.IsNullOrWhiteSpace(BarcodeTextBox.Text) ? null : BarcodeTextBox.Text.Trim();
+                CandidateComboBox.ItemsSource = null;
+                ConfirmCandidateButton.IsEnabled = false;
+                TrackDetailsText.Text = $"DVD / optical data disc detected{Environment.NewLine}" +
+                    $"Volume label: {dvd.VolumeLabel ?? "(not available)"}{Environment.NewLine}" +
+                    $"DVD-Video structure: {(dvd.HasVideoTs ? "VIDEO_TS found" : "not found")}{Environment.NewLine}" +
+                    $"IFO files: {dvd.IfoFiles.Count}{Environment.NewLine}" +
+                    $"VOB files: {dvd.VobFileCount}{Environment.NewLine}" +
+                    $"Video data: {dvd.TotalVideoBytes / (1024d * 1024d):N1} MiB";
+                IdentificationResultsText.Text = dvd.HasVideoTs
+                    ? "DVD-Video disc recognized. Movie title identification is the next DVD integration step."
+                    : "Optical data disc recognized. It does not contain a standard DVD-Video folder.";
+                ScanStatusText.Text = "CD TOC not available; mounted DVD/data-disc filesystem was read instead.";
+            }
+            else
+            {
+                TrackDetailsText.Text = "No readable CD TOC or mounted DVD filesystem was found.";
+                ScanStatusText.Text = ex.Message;
+            }
         }
         finally
         {
