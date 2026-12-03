@@ -15,6 +15,7 @@ public partial class MainWindow : Window
     private readonly JsonCatalogStore _catalogStore = new();
     private string? _currentDiscId;
     private string? _currentBarcode;
+    private string _currentMediaType = "Audio CD";
     private IReadOnlyList<OpticalDrive> _drives = Array.Empty<OpticalDrive>();
 
     public MainWindow()
@@ -90,6 +91,7 @@ public partial class MainWindow : Window
             var dataCount = tracks.Count(track => track.IsDataTrack);
             var lines = tracks.Select(track =>
                 $"Track {track.Number:00}  {(int)track.Start.TotalMinutes:00}:{track.Start.Seconds:00}  {(int)track.Duration.TotalMinutes:00}:{track.Duration.Seconds:00}  {(track.IsDataTrack ? "Data" : "Audio")}");
+            _currentMediaType = "Audio CD";
             var discId = MusicBrainzDiscId.Create(tracks);
             _currentDiscId = discId;
             _currentBarcode = string.IsNullOrWhiteSpace(BarcodeTextBox.Text) ? null : BarcodeTextBox.Text.Trim();
@@ -143,6 +145,7 @@ public partial class MainWindow : Window
             if (dvd is not null)
             {
                 _currentDiscId = null;
+                _currentMediaType = dvd.HasVideoTs ? "DVD" : "Optical data disc";
                 _currentBarcode = string.IsNullOrWhiteSpace(BarcodeTextBox.Text) ? null : BarcodeTextBox.Text.Trim();
                 CandidateComboBox.ItemsSource = null;
                 ConfirmCandidateButton.IsEnabled = false;
@@ -173,6 +176,24 @@ public partial class MainWindow : Window
     private void CandidateComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
         => ConfirmCandidateButton.IsEnabled = CandidateComboBox.SelectedItem is DiscIdentificationCandidate;
 
+    private void AddManualTitleButton_Click(object sender, RoutedEventArgs e)
+    {
+        var title = ManualTitleTextBox.Text.Trim();
+        if (string.IsNullOrWhiteSpace(title))
+        {
+            IdentificationResultsText.Text = "Enter a title first, then select Use entered title.";
+            return;
+        }
+        var manualCandidate = new DiscIdentificationCandidate
+        {
+            ProviderId = "manual", ProviderName = "User entered", ExternalId = title,
+            Title = title, Confidence = 100, Detail = "Title supplied and confirmed by the user"
+        };
+        CandidateComboBox.ItemsSource = new[] { manualCandidate };
+        CandidateComboBox.SelectedIndex = 0;
+        IdentificationResultsText.Text = $"Manual title ready to add: {title}";
+    }
+
     private async void ConfirmCandidateButton_Click(object sender, RoutedEventArgs e)
     {
         if (CandidateComboBox.SelectedItem is not DiscIdentificationCandidate candidate)
@@ -184,7 +205,7 @@ public partial class MainWindow : Window
                 Title = candidate.Title,
                 ArtistOrDirector = candidate.ArtistOrDirector,
                 Year = candidate.Year,
-                MediaType = "Audio CD",
+                MediaType = _currentMediaType,
                 DiscId = _currentDiscId,
                 Barcode = _currentBarcode,
                 IdentificationProvider = candidate.ProviderName
